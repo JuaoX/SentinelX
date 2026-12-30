@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sentinelx",
+  "main": "./src/server/index.ts",
+  "compatibility_date": "2026-12-30",
+  "upload_source_maps": true,
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"],
+  },
+  "observability": {
+    "enabled": true,
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "sentinelx-db",
+      "database_id": "0346225f-b47a-4229-bb5c-08ea1414a782",
+      "migrations_dir": "migrations",
+    },
+  ],
+}

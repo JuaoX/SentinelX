@@ -1,0 +1,15 @@
+# Copie este arquivo para `.dev.vars` e preencha os valores no seu computador.
+# Nunca faça commit de `.dev.vars` nem cole os segredos em conversas, issues ou prints.
+# `pnpm dev` e `pnpm db:migrate:local` leem este arquivo automaticamente.
+
+# Origem do app em desenvolvimento local (sem barra no final).
+APP_ORIGIN=http://localhost:5173
+
+# GitHub OAuth App de desenvolvimento.
+# Callback permitido no GitHub: http://localhost:5173/api/auth/github/callback
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
+
+# Chave AES-256 em base64 (32 bytes aleatórios) usada para criptografar webhooks.
+# Gere a sua com: node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+WEBHOOK_ENCRYPTION_KEY=

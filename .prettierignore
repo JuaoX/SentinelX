@@ -1,0 +1,13 @@
+node_modules
+dist
+coverage
+playwright-report
+test-results
+blob-report
+.wrangler
+.cloudflare
+pnpm-lock.yaml
+pnpm-workspace.yaml
+worker-configuration.d.ts
+migrations
+docs

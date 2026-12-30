@@ -1,0 +1,8 @@
+allowBuilds:
+  esbuild: true
+  workerd: true
+minimumReleaseAgeExclude:
+  - '@fontsource-variable/inter@6.0.2'
+  - '@hookform/resolvers@7.1.1'
+  - hono@5.0.7
+  - lucide-react@1.97.0
