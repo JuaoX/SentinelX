@@ -1,0 +1,278 @@
+# SentinelX
+
+[![CI](https://github.com/JuaoX/sentinelx/actions/workflows/ci.yml/badge.svg)](https://github.com/JuaoX/sentinelx/actions/workflows/ci.yml)
+
+Monitor de sites simples e gratuito: o SentinelX verifica seus sites a cada 5 minutos,
+registra cada queda, abre um incidente depois de duas falhas seguidas e avisa no Discord
+quando o site cai e quando volta. Tudo em português, feito para caber no plano gratuito da
+Cloudflare.
+
+> **Status:** Fase 2 implementada e validada localmente (base do projeto, banco, login com
+> GitHub, CI e primeiro deploy documentado). O cadastro de monitores, as verificações, os
+> incidentes/alertas, o painel completo e a página pública de status entram na Fase 3.
+> Veja o [plano aprovado](docs/plano-fase-1.md) e o [guia de configuração](docs/guia-configuracao.md).
+
+## Capturas
+
+| Landing (desktop)                                          | Demonstração (desktop)                                                  |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------- |
+| ![Landing do SentinelX](docs/capturas/landing-desktop.png) | ![Painel de exemplo com três monitores](docs/capturas/demo-desktop.png) |
+
+![Demonstração em tela de 360 px](docs/capturas/demo-mobile.png)
+
+As capturas são do build de produção servido localmente (`pnpm preview`) em 30/12/2026.
+
+## O problema
+
+Quando um site sai do ar, o primeiro a perceber costuma ser o visitante. Ferramentas de
+monitoramento completas resolvem isso, mas costumam ser caras, complicadas ou exigem
+cartão de crédito. O SentinelX parte do essencial:
+
+- login em um clique com GitHub, sem senha e sem formulário;
+- verificação a cada 5 minutos, com timeout e redirecionamentos limitados;
+- incidentes sem alarme falso (só abre depois de 2 falhas seguidas);
+- alertas no Discord na queda e na recuperação;
+- disponibilidade de 24 h, 7 dias e 30 dias, gráfico de tempo de resposta e linha do tempo;
+- página pública de status para compartilhar com clientes e equipe;
+- custo zero: um Worker, um banco D1 e um único cron por minuto.
+
+## O que já funciona (Fase 2)
+
+- Landing pública com proposta, recursos, como funciona, perguntas frequentes e chamadas
+  para login e demonstração.
+- Demonstração estática em `/demo`: três monitores de exemplo (no ar, fora do ar com
+  incidente aberto e pausado), somente leitura, identificada como exemplo e **sem chamar a
+  API**.
+- Login real com GitHub (OAuth com `state` + PKCE S256), sessão em cookie `HttpOnly` e
+  `Secure`, CSRF em duas camadas e logout.
+- Rota `/app` protegida no servidor e no cliente, com shell do painel, menu de tema
+  (claro/escuro/sistema), estado vazio, estado de erro com nova tentativa e listagem
+  básica de monitores vinda de `GET /api/monitors`.
+- Banco D1 com Drizzle e migrações (usuários, sessões, monitores, verificações, resumos
+  diários, incidentes, notificações e rate limits), incluindo triggers que aplicam os
+  limites de 5 por usuário e 30 monitores ativos no total.
+- Página 404, layout responsivo a partir de 360 px, cabeçalhos de segurança (CSP, HSTS,
+  `nosniff`, `frame-ancestors`), `no-store` na API e textos de status com ícone + texto
+  (nunca só cor).
+- Testes automatizados: Worker com D1 real em Miniflare, cliente em jsdom e smoke tests
+  ponta a ponta em desktop e 360 px.
+- CI no GitHub Actions (formatação, lint, tipos, testes, build, dry-run do deploy e e2e) e
+  deploy automático em `main` após tudo verde.
+
+**Ainda não existe (Fase 3 e 4):** cadastro/edição/pausa/exclusão de monitores na
+interface, verificação agendada pelo cron, regras de incidente em produção, criptografia e
+entrega de webhooks do Discord, gráficos e disponibilidade no painel, página pública
+`/status/:slug` e revisão final de segurança/acessibilidade. A listagem em `/app` já lê o
+banco real, mas hoje só mostra o estado vazio para contas novas.
+
+## Stack
+
+- **Cliente:** React 19, Vite 8, TypeScript strict, Tailwind CSS v4, shadcn/ui via
+  `radix-ui`, React Router 8, TanStack Query 5, React Hook Form, Zod, Recharts,
+  `lucide-react`, `sonner`.
+- **Servidor:** Cloudflare Workers + assets estáticos (plugin oficial do Vite), Hono,
+  D1 + Drizzle ORM, Cron Trigger (a partir da Fase 3).
+- **Qualidade:** Vitest + integração Workers (`@cloudflare/vitest-plugin`), Testing
+  Library, Playwright, ESLint flat config, Prettier.
+- **Ferramentas:** pnpm 12, Wrangler (D1) e CLI `cf` (deploy do Worker), GitHub Actions.
+
+As versões estão travadas no `pnpm-lock.yaml`.
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+  U[Navegador] -->|HTML, JS, CSS| A["Worker sentinelx<br/>(Cloudflare Workers)"]
+  A -->|/api/*| H[Hono]
+  A -->|demais rotas| S[Assets estáticos<br/>SPA + _headers]
+  H --> M[Middlewares<br/>DB, segurança, auth, CSRF]
+  M --> R[Rotas /api]
+  R --> SV[Serviços<br/>auth, sessão, rate limit, monitores]
+  SV --> D[(D1 / Drizzle)]
+  R -.->|OAuth| G[GitHub]
+  C[Cron Trigger 1/min<br/>Fase 3] -.-> A
+  SV -.->|alertas criptografados<br/>Fase 3| W[Webhook do Discord]
+```
+
+- O Worker atende primeiro apenas `/api/*`; o resto é servido pelos assets com fallback de
+  SPA (`/demo`, `/app` e rotas desconhecidas caem no `index.html`).
+- Rotas HTTP não contêm regra de negócio: validação e autorização ficam em middlewares e
+  serviços no servidor.
+- O cliente nunca decide se alguém está autenticado: `ProtectedRoute` sempre pergunta
+  `GET /api/auth/me`, que valida o cookie de sessão contra o hash guardado no D1.
+
+### Estrutura de pastas
+
+```text
+src/
+  client/
+    components/        # UI (button, card, alert...), layout público, tema, status
+    features/          # landing, demo, auth, app (shell + dashboard), monitors, not-found
+    lib/               # api, query client, tema, formatação
+    router.tsx         # rotas: /, /demo, /app (protegida), *
+  server/
+    routes/            # health, auth, monitors (sem regra de negócio)
+    middleware/        # banco por requisição, cabeçalhos, auth, CSRF
+    services/          # auth (OAuth, sessão, cookies), rate limit, listagem de monitores
+    db/                # schema Drizzle e cliente
+    lib/               # crypto, erros, http
+  shared/              # schemas Zod, tipos, constantes e erros usados nos dois lados
+migrations/            # SQL gerado pelo Drizzle + triggers de limites
+tests/
+  workers/             # testes de integração do Worker com D1 em Miniflare
+  client/              # testes de componentes e utilitários em jsdom
+  e2e/                 # smoke tests Playwright (desktop e 360 px)
+docs/                  # plano aprovado, guia de configuração e capturas
+```
+
+## Decisões e regras
+
+- **“No ar”** é resposta HTTP final entre 200 e 299 em até 10 segundos, seguindo no máximo
+  3 redirecionamentos; qualquer outro resultado (4xx/5xx, timeout, erro de rede) é falha.
+- **Incidentes:** abrem após 2 falhas seguidas e fecham na primeira verificação
+  bem-sucedida. As regras ficam em funções puras testadas (Fase 3).
+- **Limites:** até 5 monitores por usuário e 30 monitores ativos no total, garantidos por
+  triggers no D1 além da validação no servidor, com mensagem clara para o usuário.
+- **Pausa:** monitor pausado aparece sempre como “Pausado”; nenhuma verificação é feita e o
+  tempo de pausa não conta na disponibilidade. Ao retomar, um incidente aberto só fecha
+  com um sucesso.
+- **Demo estática:** `/demo` é um cenário congelado em 30/12/2026, sem controles de escrita
+  e sem requisições à API. A página pública real `/status/:slug` (que monitora sites
+  externos) vem na Fase 3.
+- **Custo zero:** um único cron `* * * * *` busca monitores vencidos e processa em lotes
+  de até 6 por minuto; verificações detalhadas ficam 7 dias e resumos diários, 30 dias.
+- **Sessão:** token opaco de 256 bits em cookie `__Host-` (`HttpOnly`, `Secure`,
+  `SameSite=Lax`); o D1 guarda só o hash SHA-256. No login, o token do GitHub é usado uma
+  vez para ler o perfil e descartado.
+- **CSRF:** `Origin` precisa bater com `APP_ORIGIN` e o cabeçalho `X-CSRF-Token` precisa
+  ser igual ao cookie CSRF em toda mutação.
+- **OAuth:** `state` + PKCE S256 guardados por 10 minutos em cookie criptografado com
+  AES-GCM (chave derivada do segredo do app).
+- **Tema:** preferência claro/escuro/sistema em `localStorage` (`sentinelx-theme`), aplicada
+  antes da primeira pintura por um script externo permitido pela CSP; respeita
+  `prefers-reduced-motion`.
+
+## Segurança: o que está coberto e o que falta
+
+Já implementado e testado na Fase 2:
+
+- cookies de sessão e CSRF com atributos restritivos e `__Host-`; nenhuma sessão em
+  `localStorage`;
+- autorização no servidor em toda rota protegida e verificação de dono prevista para os
+  recursos da Fase 3;
+- CSRF por `Origin` + double-submit;
+- `state` + PKCE no OAuth, com comparação em tempo constante e descarte do token do
+  GitHub;
+- rate limit atômico por IP (hash) no D1 para início/callback do OAuth e logout;
+- validação de respostas com Zod nos dois lados do fio;
+- CSP restritiva (sem script inline), HSTS, `X-Content-Type-Options`,
+  `X-Frame-Options: DENY`, `Referrer-Policy` e `Permissions-Policy`;
+- segredos somente no servidor: `.dev.vars` local (ignorado pelo Git) e secrets do Worker;
+  `.dev.vars.example` documenta as variáveis sem valores.
+
+Fica para a Fase 3 (pipeline de verificação e alertas):
+
+- **SSRF:** validação pura de URL/host/IP (somente `http`/`https`, portas 80/443, sem IP
+  literal, sem credenciais, bloqueio de `localhost` e sufixos internos), timeout de 10 s,
+  redirecionamentos manuais revalidados a cada salto, sem guardar corpo de resposta, e
+  proteção de rede da própria Cloudflare como defesa em profundidade. **O que essa
+  proteção não cobre** (e será documentado no README final): serviços públicos usados como
+  proxy aberto, conteúdo servido por IP público sensível, DNS rebinding/TOCTOU (a
+  validação e o `fetch` resolvem o nome separadamente — no ambiente local `workerd` não há
+  sandbox de rede, por isso nunca deve ser exposto publicamente), cadeias de
+  CNAME/redirecionamento que mudam depois da validação e listas de hostnames internos não
+  exaustivas; o monitor faz apenas `GET` anônimo, sem autenticação nem comprovação de
+  propriedade do domínio.
+- **Webhooks do Discord:** apenas `https://discord.com/api/webhooks/<id>/<token>`, sem
+  query string nem redirecionamentos, criptografados com AES-256-GCM no D1 e nunca
+  devolvidos pela API (somente `hasWebhook`).
+
+## Limites conhecidos do plano gratuito
+
+- **Capacidade:** com lotes de 6 por minuto, o limite confortável é 30 monitores ativos
+  (por isso o próprio produto limita a 30 globais). Acima disso, as verificações atrasam
+  em vez de se perder; o teto de ~40 vem das escritas diárias do D1 e será medido na
+  Fase 3.
+- **Retenção:** verificações detalhadas por 7 dias e resumos diários por 30 dias, para
+  caber nas cotas de leitura/escrita e armazenamento do D1 gratuito.
+- **Escopo:** sem pagamentos, app móvel, SMS, e-mail, equipes ou várias regiões.
+- **Demonstração:** `/demo` é estática de propósito e não representa dados reais.
+
+## Como rodar
+
+Pré-requisitos: Node.js 22.22+ (recomendado 24), pnpm 12, Git, conta no GitHub e conta
+gratuita na Cloudflare. O passo a passo detalhado (OAuth, D1, secrets, deploy e CI) está
+em [docs/guia-configuracao.md](docs/guia-configuracao.md).
+
+```powershell
+pnpm install --frozen-lockfile
+Copy-Item .dev.vars.example .dev.vars   # preencha com seus dados locais
+pnpm db:migrate:local
+pnpm dev
+```
+
+Abra <http://localhost:5173>. Sem `.dev.vars`, a landing, a demo e `/api/health` funcionam,
+mas o login não conclui.
+
+### Scripts
+
+| Comando                                       | O que faz                                                              |
+| --------------------------------------------- | ---------------------------------------------------------------------- |
+| `pnpm dev`                                    | Sobe o app local (Vite + Worker + D1 local) em `http://localhost:5173` |
+| `pnpm build`                                  | Typecheck e build de produção em `.cloudflare/output`                  |
+| `pnpm preview`                                | Serve o build de produção localmente em `http://localhost:4173`        |
+| `pnpm typecheck`                              | `tsc -b` nos três projetos (cliente, Worker, configs)                  |
+| `pnpm lint`                                   | ESLint em todo o repositório                                           |
+| `pnpm format` / `format:check`                | Prettier (escreve / confere)                                           |
+| `pnpm test`                                   | Testes do Worker (Vitest + Miniflare/D1) e do cliente (jsdom)          |
+| `pnpm test:workers` / `test:client`           | Roda só uma das suítes                                                 |
+| `pnpm test:e2e`                               | Build + Playwright (desktop e 360 px, usa o Chrome instalado)          |
+| `pnpm db:generate`                            | Gera nova migração SQL a partir do schema Drizzle                      |
+| `pnpm db:migrate:local` / `db:migrate:remote` | Aplica migrações no D1 local / remoto                                  |
+| `pnpm deploy`                                 | Build + `cf deploy --prebuilt` do Worker e assets                      |
+| `pnpm check`                                  | Formatação + lint + tipos + testes + build (mesmo bloco do CI)         |
+
+## Testes
+
+Resultados da última execução local em 30/12/2026 (Node 26.14, Windows):
+
+- **Worker:** 24 testes em 5 arquivos — saúde, schema e triggers de limite, OAuth/sessão/
+  CSRF/logout, rate limit e criptografia.
+- **Cliente:** 33 testes em 6 arquivos — cliente HTTP, landing, demo estática, tema,
+  rota protegida/painel/logout/sessão expirada e 404.
+- **Ponta a ponta:** 10 testes (5 cenários × desktop 1280 px e mobile 360 px) — landing,
+  demo sem chamadas à API, 404, redirecionamento de `/app` sem sessão e persistência do
+  tema.
+
+O CI repete formatação, lint, tipos, testes do Worker e do cliente, build e Playwright a
+cada push e pull request.
+
+## CI e deploy
+
+O workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda os checks em todo
+push/PR e, em `push` para `main` após tudo verde, aplica as migrações no D1 remoto e
+publica o Worker. Os secrets do GitHub Actions são apenas `CLOUDFLARE_API_TOKEN` e
+`CLOUDFLARE_ACCOUNT_ID`; os segredos da aplicação ficam nos secrets do Worker.
+
+O primeiro deploy ainda depende dos passos manuais do
+[guia de configuração](docs/guia-configuracao.md) (login do Wrangler com `d1:write`, criação
+do D1, aplicativo OAuth de produção e secrets do Worker). A URL pública será adicionada
+aqui depois do primeiro deploy.
+
+## Roteiro
+
+- **Fase 1 — plano:** produto, telas, dados, rotas, limites, custos e riscos ([documento](docs/plano-fase-1.md)).
+- **Fase 2 — base (esta entrega):** projeto, banco, login, CI e primeiro deploy.
+- **Fase 3 — funcionalidades, uma por vez:** cadastro/gestão de monitores; verificação
+  (SSRF, cron em lotes, retenção); incidentes e alertas no Discord; painel com
+  disponibilidade, gráfico e incidentes; página pública `/status/:slug`.
+- **Fase 4 — fechamento:** revisão de segurança e acessibilidade (WCAG 2.2 AA), README
+  final com todos os limites e capturas atualizadas.
+
+## Contribuição, segurança e licença
+
+- Quer contribuir? Leia [CONTRIBUTING.md](CONTRIBUTING.md) (padrões de código, checks e
+  Conventional Commits em inglês) e o [Código de Conduta](CODE_OF_CONDUCT.md).
+- Encontrou uma falha de segurança? Siga a [Política de Segurança](SECURITY.md) e use o
+  relato privado do GitHub — não abra issue pública.
+- O código está sob a [licença MIT](LICENSE).
