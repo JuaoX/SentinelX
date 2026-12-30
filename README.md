@@ -7,10 +7,11 @@ registra cada queda, abre um incidente depois de duas falhas seguidas e avisa no
 quando o site cai e quando volta. Tudo em português, feito para caber no plano gratuito da
 Cloudflare.
 
-> **Status:** Fase 2 implementada e validada localmente (base do projeto, banco, login com
-> GitHub, CI e primeiro deploy documentado). O cadastro de monitores, as verificações, os
-> incidentes/alertas, o painel completo e a página pública de status entram na Fase 3.
-> Veja o [plano aprovado](docs/plano-fase-1.md) e o [guia de configuração](docs/guia-configuracao.md).
+> **Status:** Fase 2 implementada, validada localmente e publicada em
+> <https://sentinelx.juaox.workers.dev> (base do projeto, banco D1, login com GitHub, CI e
+> primeiro deploy). O cadastro de monitores, as verificações, os incidentes/alertas, o
+> painel completo e a página pública de status entram na Fase 3. Veja o
+> [plano aprovado](docs/plano-fase-1.md) e o [guia de configuração](docs/guia-configuracao.md).
 
 ## Capturas
 
@@ -254,10 +255,17 @@ push/PR e, em `push` para `main` após tudo verde, aplica as migrações no D1 r
 publica o Worker. Os secrets do GitHub Actions são apenas `CLOUDFLARE_API_TOKEN` e
 `CLOUDFLARE_ACCOUNT_ID`; os segredos da aplicação ficam nos secrets do Worker.
 
-O primeiro deploy ainda depende dos passos manuais do
-[guia de configuração](docs/guia-configuracao.md) (login do Wrangler com `d1:write`, criação
-do D1, aplicativo OAuth de produção e secrets do Worker). A URL pública será adicionada
-aqui depois do primeiro deploy.
+O primeiro deploy está publicado em <https://sentinelx.juaox.workers.dev>: Worker
+`sentinelx` com assets estáticos, banco D1 `sentinelx-db` na região ENAM, secrets
+`APP_ORIGIN`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` e `WEBHOOK_ENCRYPTION_KEY`
+configurados no Worker, e OAuth App de produção apontando para
+`https://sentinelx.juaox.workers.dev/api/auth/github/callback`. Landing, demo, health check
+e login real com GitHub validados nessa URL.
+
+O deploy automático em `main` passa a valer quando `CLOUDFLARE_API_TOKEN` e
+`CLOUDFLARE_ACCOUNT_ID` forem cadastrados nos secrets do repositório; até lá, o deploy é
+manual com `pnpm deploy`. O passo a passo completo está no
+[guia de configuração](docs/guia-configuracao.md).
 
 ## Roteiro
 
