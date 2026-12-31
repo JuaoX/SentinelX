@@ -1,6 +1,8 @@
 /** Códigos de erro públicos da API. A mensagem amigável vai junto na resposta. */
 export type ErrorCode =
   | "bad_request"
+  | "validation_error"
+  | "payload_too_large"
   | "unauthorized"
   | "forbidden"
   | "csrf_failed"

@@ -1,5 +1,14 @@
 import { env, exports } from "cloudflare:workers";
 
+import { createDb } from "@/server/db/client";
+import { createSession } from "@/server/services/auth/session";
+import {
+  CSRF_COOKIE_NAME,
+  CSRF_HEADER_NAME,
+  SESSION_COOKIE_NAME,
+  SESSION_TTL_MS,
+} from "@/shared/constants";
+
 export const TEST_ORIGIN = "https://sentinelx.test";
 export const testBindings = env as unknown as Env;
 export const testDb = testBindings.DB;
@@ -85,6 +94,40 @@ export async function insertUser(
     .run();
 
   return { id, githubId, login };
+}
+
+export interface TestAuth {
+  user: { id: string; githubId: string; login: string };
+  csrfToken: string;
+  /** Cabeçalhos para rotas de leitura autenticadas. */
+  headers: Record<string, string>;
+  /** Cabeçalhos para rotas de escrita: sessão + Origin + token CSRF. */
+  writeHeaders: Record<string, string>;
+}
+
+/** Cria usuário e sessão reais no D1 de teste, com cookies/CSRF prontos para as rotas. */
+export async function createAuthUser(
+  db: D1Database = testDb,
+  overrides: { login?: string } = {},
+): Promise<TestAuth> {
+  const user = await insertUser(db, overrides);
+  const session = await createSession(createDb(db), user.id, Date.now(), SESSION_TTL_MS);
+  const cookies = {
+    [SESSION_COOKIE_NAME]: session.token,
+    [CSRF_COOKIE_NAME]: session.csrfToken,
+  };
+  const cookieHeader = buildCookieHeader(cookies);
+
+  return {
+    user,
+    csrfToken: session.csrfToken,
+    headers: { Cookie: cookieHeader },
+    writeHeaders: {
+      Cookie: cookieHeader,
+      Origin: TEST_ORIGIN,
+      [CSRF_HEADER_NAME]: session.csrfToken,
+    },
+  };
 }
 
 let monitorCounter = 0;

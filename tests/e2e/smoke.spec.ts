@@ -87,6 +87,14 @@ test("painel protegido redireciona para a landing com aviso sem sessão", async 
   ).toBeVisible();
 });
 
+test("rotas de monitores também são protegidas sem sessão", async ({ page }) => {
+  await page.goto("/app/monitors/new");
+
+  await expect(page).toHaveURL(/\/\?erro=sessao$/);
+  await expect(page.getByText("Sua sessão expirou")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Cadastrar monitor" })).toHaveCount(0);
+});
+
 test("tema escuro pode ser escolhido pelo menu e persiste ao recarregar", async ({ page }) => {
   await page.goto("/demo");
 

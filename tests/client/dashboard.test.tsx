@@ -28,33 +28,41 @@ function populatedMonitors(now: number): MonitorListResponse {
         id: "m1",
         name: "Site principal",
         url: "https://www.exemplo.com.br/status",
+        slug: "abc123def456",
         isPaused: false,
         lastStatus: "up",
         lastCheckedAt: now - (3 * 60 + 5) * 1000,
+        availability24h: 0.997,
       },
       {
         id: "m2",
         name: "Loja",
         url: "https://loja.exemplo.com.br",
+        slug: "loja12345678",
         isPaused: false,
         lastStatus: "down",
         lastCheckedAt: now - (3 * 3600 + 5) * 1000,
+        availability24h: 0.5,
       },
       {
         id: "m3",
         name: "Blog",
         url: "https://blog.exemplo.com.br",
+        slug: "blog12345678",
         isPaused: true,
         lastStatus: "down",
         lastCheckedAt: now - (2 * 86400 + 5) * 1000,
+        availability24h: null,
       },
       {
         id: "m4",
         name: "Novo site",
         url: "https://novo.exemplo.com.br",
+        slug: "novo12345678",
         isPaused: false,
         lastStatus: "unknown",
         lastCheckedAt: null,
+        availability24h: null,
       },
     ],
     limits: { perUser: 5, globalActive: 30 },
@@ -119,16 +127,27 @@ describe("DashboardPage", () => {
     expect(screen.getByRole("button", { name: "Menu da conta de maria" })).toBeInTheDocument();
     expect(screen.getAllByRole("listitem").length).toBeGreaterThanOrEqual(4);
 
+    expect(screen.getByRole("link", { name: "Novo monitor" })).toHaveAttribute(
+      "href",
+      "/app/monitors/new",
+    );
+
     const principal = monitorCard("Site principal");
+    expect(within(principal).getByRole("link", { name: "Site principal" })).toHaveAttribute(
+      "href",
+      "/app/monitors/m1",
+    );
     expect(within(principal).getByText("No ar")).toBeInTheDocument();
     expect(within(principal).getByText("www.exemplo.com.br")).toBeInTheDocument();
     expect(within(principal).getByText("Última verificação há 3 min")).toBeInTheDocument();
+    expect(within(principal).getByText("99,7%")).toBeInTheDocument();
     expect(within(principal).queryByText(/Pausado/)).not.toBeInTheDocument();
 
     const store = monitorCard("Loja");
     expect(within(store).getByText("Fora do ar")).toBeInTheDocument();
     expect(within(store).getByText("loja.exemplo.com.br")).toBeInTheDocument();
     expect(within(store).getByText("Última verificação há 3 h")).toBeInTheDocument();
+    expect(within(store).getByText("50%")).toBeInTheDocument();
 
     const blog = monitorCard("Blog");
     expect(within(blog).getByText("Pausado")).toBeInTheDocument();
@@ -138,13 +157,15 @@ describe("DashboardPage", () => {
     expect(
       within(blog).getByText(/o tempo de pausa não conta na disponibilidade/),
     ).toBeInTheDocument();
+    expect(within(blog).getByText("—")).toBeInTheDocument();
 
     const fresh = monitorCard("Novo site");
     expect(within(fresh).getByText("Aguardando")).toBeInTheDocument();
     expect(within(fresh).getByText("Aguardando a primeira verificação")).toBeInTheDocument();
+    expect(within(fresh).getByText("—")).toBeInTheDocument();
   });
 
-  it("mostra o estado vazio com aviso de que o cadastro chega na próxima fase", async () => {
+  it("mostra estado vazio com CTA para criar o primeiro monitor", async () => {
     mockApi({
       "GET /api/auth/me": () => jsonResponse({ user: TEST_USER }),
       "GET /api/monitors": () => jsonResponse(EMPTY_MONITORS),
@@ -152,15 +173,51 @@ describe("DashboardPage", () => {
     renderApp(["/app"]);
 
     expect(await screen.findByText("Nenhum monitor por aqui ainda")).toBeInTheDocument();
-    expect(screen.getByText("Cadastro de monitores em breve")).toBeInTheDocument();
+    expect(screen.queryByText("Cadastro de monitores em breve")).not.toBeInTheDocument();
     expect(screen.getByText("0 de 5 monitores")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Ver demonstração/i })).toHaveAttribute(
       "href",
       "/demo",
     );
-    expect(
-      screen.queryByRole("button", { name: /adicionar|novo monitor|criar/i }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Criar primeiro monitor" })).toHaveAttribute(
+      "href",
+      "/app/monitors/new",
+    );
+    expect(screen.getByRole("link", { name: "Novo monitor" })).toHaveAttribute(
+      "href",
+      "/app/monitors/new",
+    );
+  });
+
+  it("desabilita novo monitor com explicação ao atingir o limite de 5 monitores", async () => {
+    const base = populatedMonitors(Date.now()).monitors[0];
+    if (!base) {
+      throw new Error("Fixture sem monitor base");
+    }
+    const monitors = Array.from({ length: 5 }, (_, index) => ({
+      ...base,
+      id: `m${index + 1}`,
+      name: `Monitor ${index + 1}`,
+      url: `https://site-${index + 1}.example.com`,
+      slug: `slug0000000${index + 1}`,
+    }));
+
+    mockApi({
+      "GET /api/auth/me": () => jsonResponse({ user: TEST_USER }),
+      "GET /api/monitors": () =>
+        jsonResponse({ monitors, limits: { perUser: 5, globalActive: 30 } }),
+    });
+    renderApp(["/app"]);
+
+    expect(await screen.findByText("5 de 5 monitores")).toBeInTheDocument();
+    const button = screen.getByRole("button", { name: "Novo monitor" });
+    expect(button).toBeDisabled();
+    const helpId = button.getAttribute("aria-describedby");
+    expect(helpId).toBe("monitor-limit-help");
+    expect(document.getElementById(helpId ?? "")).toHaveTextContent(
+      "Você atingiu o limite de 5 monitores por conta. Exclua um monitor para criar outro.",
+    );
+    expect(screen.queryByRole("link", { name: "Novo monitor" })).not.toBeInTheDocument();
   });
 
   it("mostra erro da listagem e recupera ao tentar novamente", async () => {

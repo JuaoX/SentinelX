@@ -8,7 +8,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
-import type { MonitorStatus } from "@/shared/schemas/monitors";
+import type { CheckErrorCode, MonitorStatus } from "@/shared/schemas/monitors";
 
 /**
  * Usuários autenticados via GitHub. Guardamos só o mínimo público do perfil.
@@ -62,7 +62,7 @@ export const monitors = sqliteTable(
     lastStatus: text("last_status").$type<MonitorStatus>().notNull().default("unknown"),
     lastHttpStatus: integer("last_http_status"),
     lastResponseTimeMs: integer("last_response_time_ms"),
-    lastErrorCode: text("last_error_code"),
+    lastErrorCode: text("last_error_code").$type<CheckErrorCode>(),
     lastCheckedAt: integer("last_checked_at"),
     nextCheckAt: integer("next_check_at"),
     consecutiveFailures: integer("consecutive_failures").notNull().default(0),
@@ -77,16 +77,6 @@ export const monitors = sqliteTable(
       .where(sql`${table.isPaused} = 0`),
   ],
 );
-
-export type CheckErrorCode =
-  | "timeout"
-  | "network"
-  | "tls"
-  | "http_status"
-  | "too_many_redirects"
-  | "blocked_url"
-  | "invalid_redirect"
-  | "unknown";
 
 /**
  * Verificações detalhadas (retenção de 7 dias). O índice composto cobre a
@@ -204,3 +194,4 @@ export type NewUser = typeof users.$inferInsert;
 export type Monitor = typeof monitors.$inferSelect;
 export type NewMonitor = typeof monitors.$inferInsert;
 export type Session = typeof sessions.$inferSelect;
+export type Incident = typeof incidents.$inferSelect;

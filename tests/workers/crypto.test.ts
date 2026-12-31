@@ -54,8 +54,14 @@ describe("utilitários de criptografia", () => {
       decryptJson("outro-segredo", "purpose-a", token, payloadSchema),
     ).resolves.toBeNull();
 
+    // Adultera um byte real do ciphertext (mexer só no último caractere base64url
+    // pode alterar apenas bits de padding e manter os bytes idênticos).
     const [version, iv, ciphertext] = token.split(".");
-    const tampered = `${version}.${iv}.${ciphertext?.slice(0, -1)}A`;
+    const ciphertextBytes = base64UrlToBytes(ciphertext ?? "");
+    expect(ciphertextBytes).not.toBeNull();
+    const tamperedBytes = new Uint8Array(ciphertextBytes ?? []);
+    tamperedBytes[0] = (tamperedBytes[0] ?? 0) ^ 0xff;
+    const tampered = `${version}.${iv}.${bytesToBase64Url(tamperedBytes)}`;
     await expect(decryptJson(secret, "purpose-a", tampered, payloadSchema)).resolves.toBeNull();
     await expect(decryptJson(secret, "purpose-a", "lixo", payloadSchema)).resolves.toBeNull();
   });

@@ -21,10 +21,17 @@ export const CSRF_COOKIE_NAME = "__Host-sentinelx_csrf";
 export const OAUTH_COOKIE_NAME = "__Host-sentinelx_oauth";
 export const CSRF_HEADER_NAME = "X-CSRF-Token";
 
-/** Rate limits em janela fixa de 10 minutos. */
+/** Rate limits em janela fixa de 10 minutos (auth) e 1 minuto (API autenticada/pública). */
 export const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 export const AUTH_START_RATE_LIMIT = 20;
 export const AUTH_CALLBACK_RATE_LIMIT = 30;
+export const USER_WRITE_RATE_LIMIT = 60;
+export const USER_WRITE_RATE_LIMIT_WINDOW_MS = 60 * 1000;
+export const PUBLIC_STATUS_RATE_LIMIT = 120;
+export const PUBLIC_STATUS_RATE_LIMIT_WINDOW_MS = 60 * 1000;
+
+/** Tamanho e alfabeto do slug público gerado na criação do monitor. */
+export const MONITOR_SLUG_LENGTH = 12;
 
 /** Retenção de dados. */
 export const CHECKS_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;

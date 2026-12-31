@@ -6,6 +6,9 @@ import { RootLayout } from "@/client/features/app/root-layout";
 import { ProtectedRoute } from "@/client/features/auth/protected-route";
 import { DemoPage } from "@/client/features/demo/demo-page";
 import { LandingPage } from "@/client/features/landing/landing-page";
+import { MonitorCreatePage } from "@/client/features/monitors/monitor-create-page";
+import { MonitorDetailPage } from "@/client/features/monitors/monitor-detail-page";
+import { MonitorEditPage } from "@/client/features/monitors/monitor-edit-page";
 import { NotFoundPage } from "@/client/features/not-found/not-found-page";
 
 export const routes: RouteObject[] = [
@@ -20,7 +23,12 @@ export const routes: RouteObject[] = [
         children: [
           {
             element: <AppShell />,
-            children: [{ index: true, element: <DashboardPage /> }],
+            children: [
+              { index: true, element: <DashboardPage /> },
+              { path: "monitors/new", element: <MonitorCreatePage /> },
+              { path: "monitors/:id", element: <MonitorDetailPage /> },
+              { path: "monitors/:id/edit", element: <MonitorEditPage /> },
+            ],
           },
         ],
       },
