@@ -1,4 +1,9 @@
-# SentinelX
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="public/brand/sentinelx-logo-dark.png" />
+    <img src="public/brand/sentinelx-logo-light.png" alt="SentinelX" width="360" />
+  </picture>
+</h1>
 
 [![CI](https://github.com/JuaoX/sentinelx/actions/workflows/ci.yml/badge.svg)](https://github.com/JuaoX/sentinelx/actions/workflows/ci.yml)
 
@@ -21,7 +26,7 @@ Cloudflare.
 
 ![Demonstração em tela de 360 px](docs/capturas/demo-mobile.png)
 
-As capturas são do build de produção servido localmente (`pnpm preview`) em 30/12/2026.
+As capturas são do build de produção servido localmente (`pnpm preview`) em 31/12/2026.
 
 ## O problema
 

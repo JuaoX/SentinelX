@@ -4,7 +4,6 @@ import { Link, NavLink, useLocation } from "react-router";
 
 import { GithubIcon } from "@/client/components/icons/github-icon";
 import { Logo } from "@/client/components/logo";
-import { SectionLabel } from "@/client/components/frame";
 import { ThemeMenu } from "@/client/components/theme-menu";
 import { Button } from "@/client/components/ui/button";
 import { useMe } from "@/client/features/auth/queries";
@@ -27,7 +26,7 @@ const NAV_ITEMS = [
 
 function LoginLink() {
   return (
-    <Button asChild size="sm" className="px-0 sm:px-4">
+    <Button asChild size="sm" className="w-11 px-0 sm:w-auto sm:px-4">
       <a href="/api/auth/github" aria-label="Entrar com GitHub">
         <GithubIcon className="size-4" />
         <span className="sr-only sm:not-sr-only">Entrar com GitHub</span>
@@ -153,7 +152,7 @@ function AuthHeaderAction() {
 
   if (meQuery.data?.user) {
     return (
-      <Button asChild size="sm" className="px-0 sm:px-4">
+      <Button asChild size="sm" className="w-11 px-0 sm:w-auto sm:px-4">
         <Link to="/app" aria-label="Abrir painel">
           <span className="sr-only sm:not-sr-only">Abrir painel</span>
           <ArrowRight aria-hidden="true" />
@@ -180,7 +179,7 @@ function PublicFooter() {
     <footer className="bg-background relative overflow-hidden border-t">
       <div className="shell grid gap-12 pt-16 pb-10 lg:grid-cols-12 lg:gap-8">
         <div className="flex flex-col items-start lg:col-span-5">
-          <SectionLabel>SentinelX</SectionLabel>
+          <Logo />
           <p className="font-heading mt-5 text-3xl leading-[1.05] font-medium tracking-tight text-balance md:text-4xl">
             Fique de olho
             <br />

@@ -1,24 +1,38 @@
-import { ShieldCheck } from "lucide-react";
 import { Link } from "react-router";
 
 import { cn } from "@/client/lib/utils";
 
+const LOGO_WIDTH = 800;
+const LOGO_HEIGHT = 144;
+
+/**
+ * Marca oficial do SentinelX: monograma S + wordmark, com variantes próprias
+ * para os temas escuro (texto claro) e claro (texto escuro).
+ */
 export function Logo({ className, to = "/" }: { className?: string; to?: string }) {
   return (
     <Link
       to={to}
       aria-label="SentinelX — página inicial"
       className={cn(
-        "text-foreground inline-flex items-center gap-2.5 rounded-none focus-visible:outline-2 focus-visible:outline-offset-4",
+        "inline-flex shrink-0 items-center rounded-none focus-visible:outline-2 focus-visible:outline-offset-4",
         className,
       )}
     >
-      <span className="bg-primary text-primary-foreground grid size-8 shrink-0 place-items-center">
-        <ShieldCheck className="size-[1.1rem]" aria-hidden="true" />
-      </span>
-      <span className="font-mono text-sm font-bold tracking-[0.14em] uppercase">
-        Sentinel<span className="text-primary">X</span>
-      </span>
+      <img
+        src="/brand/sentinelx-logo-light.png"
+        alt=""
+        width={LOGO_WIDTH}
+        height={LOGO_HEIGHT}
+        className="block h-7 w-auto sm:h-8 dark:hidden"
+      />
+      <img
+        src="/brand/sentinelx-logo-dark.png"
+        alt=""
+        width={LOGO_WIDTH}
+        height={LOGO_HEIGHT}
+        className="hidden h-7 w-auto sm:h-8 dark:block"
+      />
     </Link>
   );
 }
