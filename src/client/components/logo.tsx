@@ -9,14 +9,14 @@ export function Logo({ className, to = "/" }: { className?: string; to?: string 
       to={to}
       aria-label="SentinelX — página inicial"
       className={cn(
-        "text-foreground inline-flex items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4",
+        "text-foreground inline-flex items-center gap-2.5 rounded-none focus-visible:outline-2 focus-visible:outline-offset-4",
         className,
       )}
     >
-      <span className="from-primary to-primary/75 shadow-primary/20 grid size-9 place-items-center rounded-xl bg-gradient-to-br text-primary-foreground shadow-sm">
-        <ShieldCheck className="size-5" aria-hidden="true" />
+      <span className="bg-primary text-primary-foreground grid size-8 shrink-0 place-items-center">
+        <ShieldCheck className="size-[1.1rem]" aria-hidden="true" />
       </span>
-      <span className="text-[1.075rem] font-bold tracking-tight">
+      <span className="font-mono text-sm font-bold tracking-[0.14em] uppercase">
         Sentinel<span className="text-primary">X</span>
       </span>
     </Link>

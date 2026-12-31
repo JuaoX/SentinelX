@@ -43,11 +43,11 @@ function UserMenu({ user }: { user: ProtectedOutletContext["user"] }) {
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
-          className="h-11 gap-2 px-2 sm:px-3"
+          className="h-11 gap-2 px-2 text-foreground sm:px-3"
           aria-label={`Menu da conta de ${user.login}`}
         >
           <UserAvatar src={user.avatarUrl} login={user.login} className="size-7" />
-          <span className="hidden max-w-28 truncate text-sm font-medium sm:inline">
+          <span className="hidden max-w-28 truncate font-mono text-[0.6875rem] font-bold tracking-wider normal-case sm:inline">
             {user.login}
           </span>
           <ChevronDown className="text-muted-foreground size-4" aria-hidden="true" />
@@ -58,13 +58,13 @@ function UserMenu({ user }: { user: ProtectedOutletContext["user"] }) {
           <UserAvatar src={user.avatarUrl} login={user.login} className="size-9" />
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold">{user.name ?? user.login}</p>
-            <p className="text-muted-foreground truncate text-xs">@{user.login}</p>
+            <p className="text-muted-foreground truncate font-mono text-[0.625rem]">
+              @{user.login}
+            </p>
           </div>
         </div>
         <DropdownMenuSeparator />
-        <DropdownMenuLabel className="text-muted-foreground px-3 pt-1 pb-1.5 text-xs font-medium tracking-wide uppercase">
-          Tema
-        </DropdownMenuLabel>
+        <DropdownMenuLabel className="px-3 pt-1 pb-1.5">Tema</DropdownMenuLabel>
         <ThemeRadioItems />
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" disabled={logout.isPending} onSelect={handleLogout}>
@@ -85,22 +85,24 @@ export function AppShell() {
   const { user } = useOutletContext<ProtectedOutletContext>();
 
   return (
-    <div className="bg-background flex min-h-dvh flex-col">
+    <div className="bg-background relative flex min-h-dvh flex-col">
+      <div
+        aria-hidden="true"
+        className="bg-dot-grid pointer-events-none fixed inset-0 -z-10 opacity-40"
+      />
       <a
         href="#conteudo"
-        className="focus:bg-primary focus:text-primary-foreground sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:shadow-lg"
+        className="focus:bg-primary focus:text-primary-foreground sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-none focus:px-4 focus:py-2.5 focus:font-mono focus:text-xs focus:font-bold focus:tracking-wider focus:uppercase"
       >
         Pular para o conteúdo
       </a>
 
-      <header className="bg-background/80 supports-[backdrop-filter]:bg-background/65 sticky top-0 z-40 border-b backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+      <header className="border-border bg-background/85 sticky top-0 z-40 border-b backdrop-blur-xl">
+        <div className="shell flex h-16 items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Logo to="/app" />
-            <span className="text-muted-foreground hidden text-sm sm:inline" aria-hidden="true">
-              /
-            </span>
-            <span className="text-muted-foreground hidden text-sm font-medium sm:inline">
+            <span className="bg-border hidden h-4 w-px sm:block" aria-hidden="true" />
+            <span className="text-muted-foreground hidden font-mono text-[0.6875rem] font-bold tracking-[0.14em] uppercase sm:inline">
               Painel
             </span>
           </div>
@@ -112,17 +114,13 @@ export function AppShell() {
         </div>
       </header>
 
-      <main
-        id="conteudo"
-        tabIndex={-1}
-        className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 outline-none sm:px-6 sm:py-10"
-      >
+      <main id="conteudo" tabIndex={-1} className="shell flex-1 py-8 outline-none sm:py-10">
         <Outlet />
       </main>
 
       <footer className="border-t">
-        <div className="text-muted-foreground mx-auto flex max-w-6xl flex-col gap-1 px-4 py-5 text-xs sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <p>© 2026 SentinelX. Projeto de portfólio, sem fins comerciais.</p>
+        <div className="shell text-muted-foreground flex flex-col gap-1 py-5 font-mono text-[0.625rem] tracking-wider uppercase sm:flex-row sm:items-center sm:justify-between">
+          <p>© 2026 SentinelX · Projeto de portfólio</p>
           <p>
             <Link
               to="/"

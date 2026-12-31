@@ -23,11 +23,11 @@ export function ErrorState({
     <div
       role="alert"
       className={cn(
-        "border-border bg-card flex flex-col items-center gap-3 rounded-2xl border border-dashed px-6 py-10 text-center",
+        "border-border bg-card relative flex flex-col items-center gap-3 rounded-none border border-dashed px-6 py-10 text-center",
         className,
       )}
     >
-      <span className="grid size-12 place-items-center rounded-2xl bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-200">
+      <span className="grid size-12 place-items-center border border-red-300 bg-red-50 text-red-700 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300">
         <CircleAlert className="size-6" aria-hidden="true" />
       </span>
       <div className="space-y-1.5">

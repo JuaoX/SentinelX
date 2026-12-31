@@ -4,14 +4,14 @@ import type { ComponentProps } from "react";
 import { cn } from "@/client/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex w-fit shrink-0 items-center justify-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap transition-colors [&_svg]:pointer-events-none [&_svg]:size-3.5 [&_svg]:shrink-0",
+  "font-mono inline-flex w-fit shrink-0 items-center justify-center gap-1.5 rounded-none border px-2.5 py-1 text-[0.6875rem] font-bold tracking-[0.12em] whitespace-nowrap uppercase transition-colors [&_svg]:pointer-events-none [&_svg]:size-3.5 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default: "border-transparent bg-primary text-primary-foreground",
         secondary: "border-transparent bg-secondary text-secondary-foreground",
-        outline: "border-border bg-card text-foreground",
-        muted: "border-border/70 bg-muted text-muted-foreground",
+        outline: "border-border bg-transparent text-foreground",
+        muted: "border-border bg-muted text-muted-foreground",
       },
     },
     defaultVariants: {

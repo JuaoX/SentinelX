@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { Link } from "react-router";
 
 import { ErrorState } from "@/client/components/error-state";
+import { CornerAccents, SectionLabel } from "@/client/components/frame";
 import { StatusBadge, type DisplayStatus } from "@/client/components/status-badge";
 import { Alert, AlertDescription, AlertTitle } from "@/client/components/ui/alert";
 import { Badge } from "@/client/components/ui/badge";
@@ -46,7 +47,7 @@ function DashboardSkeleton() {
         </div>
         <div className="grid gap-4 md:grid-cols-2">
           {[0, 1, 2, 3].map((item) => (
-            <Skeleton key={item} className="h-40 rounded-2xl" />
+            <Skeleton key={item} className="h-40" />
           ))}
         </div>
       </div>
@@ -56,11 +57,12 @@ function DashboardSkeleton() {
 
 function MonitorCard({ monitor }: { monitor: MonitorListItemDto }) {
   return (
-    <li className="bg-card rounded-2xl border p-5 shadow-sm sm:p-6">
+    <li className="bg-card/70 relative border p-5 transition-colors hover:border-primary/30 sm:p-6">
+      <CornerAccents />
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="truncate text-base font-semibold tracking-tight">{monitor.name}</h2>
-          <p className="text-muted-foreground mt-1 flex items-center gap-1.5 text-sm">
+          <p className="text-muted-foreground mt-1 flex items-center gap-1.5 font-mono text-xs">
             <Globe className="size-3.5 shrink-0" aria-hidden="true" />
             <span className="truncate">{formatHost(monitor.url)}</span>
           </p>
@@ -68,7 +70,7 @@ function MonitorCard({ monitor }: { monitor: MonitorListItemDto }) {
         <StatusBadge status={displayStatus(monitor)} />
       </div>
 
-      <div className="text-muted-foreground mt-5 flex items-center gap-1.5 border-t pt-4 text-xs">
+      <div className="text-muted-foreground mt-5 flex items-center gap-1.5 border-t pt-4 font-mono text-[0.625rem] tracking-wider uppercase">
         <Clock3 className="size-3.5 shrink-0" aria-hidden="true" />
         <span>{lastCheckLabel(monitor)}</span>
       </div>
@@ -109,7 +111,7 @@ export function DashboardPage() {
         className="flex items-center justify-center gap-2.5 py-20"
       >
         <LoaderCircle className="text-primary size-5 animate-spin" aria-hidden="true" />
-        <span className="text-muted-foreground text-sm font-medium">
+        <span className="text-muted-foreground font-mono text-xs tracking-wider uppercase">
           Sua sessão expirou. Redirecionando…
         </span>
       </div>
@@ -120,8 +122,10 @@ export function DashboardPage() {
     return (
       <div className="space-y-8">
         <div>
-          <p className="text-primary text-xs font-semibold tracking-widest uppercase">Painel</p>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">Seus monitores</h1>
+          <SectionLabel>Painel</SectionLabel>
+          <h1 className="font-heading mt-3 text-3xl font-medium tracking-[-0.03em] sm:text-4xl">
+            Seus monitores
+          </h1>
         </div>
         <ErrorState
           title="Não foi possível carregar seus monitores"
@@ -143,13 +147,15 @@ export function DashboardPage() {
     <div className="space-y-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-primary text-xs font-semibold tracking-widest uppercase">Painel</p>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">Seus monitores</h1>
+          <SectionLabel>Painel</SectionLabel>
+          <h1 className="font-heading mt-3 text-3xl font-medium tracking-[-0.03em] sm:text-4xl">
+            Seus monitores
+          </h1>
           <p className="text-muted-foreground mt-2 text-sm leading-relaxed sm:text-base">
             Acompanhe o status dos seus sites. As verificações acontecem a cada 5 minutos.
           </p>
         </div>
-        <Badge variant="outline" className="bg-card h-fit shrink-0 px-3 py-1.5 text-sm">
+        <Badge variant="outline" className="h-fit shrink-0 px-3 py-1.5 text-sm">
           <Gauge aria-hidden="true" />
           {monitors.length} de {limits.perUser} monitores
         </Badge>
@@ -158,9 +164,10 @@ export function DashboardPage() {
       {monitors.length === 0 ? (
         <section
           aria-labelledby="empty-monitors-title"
-          className="bg-card flex flex-col items-center gap-5 rounded-2xl border border-dashed px-5 py-12 text-center sm:px-8"
+          className="bg-card/70 relative flex flex-col items-center gap-5 border border-dashed px-5 py-12 text-center sm:px-8"
         >
-          <span className="bg-primary/10 text-primary grid size-14 place-items-center rounded-2xl">
+          <CornerAccents />
+          <span className="bg-primary/10 text-primary border-primary/25 grid size-14 place-items-center border">
             <Radar className="size-7" aria-hidden="true" />
           </span>
           <div className="space-y-2">
@@ -194,10 +201,13 @@ export function DashboardPage() {
       ) : (
         <section aria-labelledby="monitors-list-title" className="space-y-4">
           <div className="flex items-center justify-between gap-3">
-            <h2 id="monitors-list-title" className="text-sm font-semibold">
+            <h2
+              id="monitors-list-title"
+              className="text-muted-foreground font-mono text-[0.6875rem] font-bold tracking-[0.14em] uppercase"
+            >
               Monitores
             </h2>
-            <p className="text-muted-foreground text-xs">
+            <p className="text-muted-foreground font-mono text-[0.625rem] tracking-wider uppercase">
               Limite do plano gratuito: {limits.perUser} monitores por conta.
             </p>
           </div>

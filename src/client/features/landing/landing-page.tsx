@@ -1,5 +1,7 @@
+import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from "motion/react";
 import {
   ArrowRight,
+  ArrowUpRight,
   BellRing,
   Check,
   ChevronDown,
@@ -12,23 +14,29 @@ import {
   LockKeyhole,
   ShieldAlert,
   Timer,
+  Wallet,
   X,
   type LucideIcon,
 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
+import { CornerAccents, Crosshair, SectionLabel } from "@/client/components/frame";
 import { GithubIcon } from "@/client/components/icons/github-icon";
+import { CountUp, Reveal } from "@/client/components/motion";
 import { PublicLayout } from "@/client/components/public-layout";
-import { StatusBadge, type DisplayStatus } from "@/client/components/status-badge";
 import { Alert, AlertDescription, AlertTitle } from "@/client/components/ui/alert";
 import { Badge } from "@/client/components/ui/badge";
 import { Button } from "@/client/components/ui/button";
 import { useMe } from "@/client/features/auth/queries";
+import { cn } from "@/client/lib/utils";
 
 interface Feature {
   icon: LucideIcon;
   title: string;
   description: string;
+  span: string;
+  visual: "check" | "incident" | "discord" | "history" | "status" | "security";
 }
 
 const FEATURES: Feature[] = [
@@ -37,36 +45,48 @@ const FEATURES: Feature[] = [
     title: "Verificação a cada 5 minutos",
     description:
       "Cada site é testado a cada 5 minutos, com timeout de 10 segundos e até 3 redirecionamentos. No ar é só resposta final HTTP 200–299.",
+    span: "lg:col-span-2",
+    visual: "check",
   },
   {
     icon: ShieldAlert,
     title: "Incidentes sem alarme falso",
     description:
       "Um incidente só abre depois de 2 falhas seguidas. Na primeira verificação bem-sucedida, ele é fechado automaticamente.",
+    span: "lg:col-span-1",
+    visual: "incident",
   },
   {
     icon: BellRing,
     title: "Alertas no Discord",
     description:
       "Receba uma mensagem no webhook do seu servidor quando o site cair e outro aviso quando ele voltar ao normal.",
+    span: "lg:col-span-1",
+    visual: "discord",
   },
   {
     icon: History,
     title: "Histórico que conta a história",
     description:
       "Disponibilidade de 24 horas, 7 dias e 30 dias, gráfico de tempo de resposta e a linha do tempo de cada incidente.",
+    span: "lg:col-span-2",
+    visual: "history",
   },
   {
     icon: Globe,
     title: "Página pública de status",
     description:
       "Compartilhe um link com clientes e equipe mostrando, em tempo real, se seus serviços estão no ar.",
+    span: "lg:col-span-1",
+    visual: "status",
   },
   {
     icon: LockKeyhole,
     title: "Seguro desde a primeira linha",
     description:
       "Login apenas com GitHub, sessão em cookie HttpOnly, proteção contra SSRF nas verificações e limites de uso no servidor.",
+    span: "lg:col-span-2",
+    visual: "security",
   },
 ];
 
@@ -114,20 +134,46 @@ const FAQ_ITEMS = [
   },
 ];
 
-const MOCK_MONITORS: Array<{
-  name: string;
-  host: string;
-  status: DisplayStatus;
-  detail: string;
-}> = [
-  { name: "Site institucional", host: "www.exemplo.com.br", status: "up", detail: "182 ms" },
-  { name: "Loja online", host: "loja.exemplo.com.br", status: "down", detail: "HTTP 503" },
-  { name: "Blog", host: "blog.exemplo.com.br", status: "paused", detail: "—" },
-];
+const ROTATING_WORDS = ["antes.", "primeiro.", "na hora."] as const;
+
+const MOCK_MONITORS = [
+  { name: "Site institucional", host: "www.exemplo.com.br", status: "No ar", detail: "182 ms" },
+  { name: "Loja online", host: "loja.exemplo.com.br", status: "Fora do ar", detail: "HTTP 503" },
+  { name: "Blog", host: "blog.exemplo.com.br", status: "Pausado", detail: "—" },
+] as const;
 
 const MOCK_BARS = [
   42, 48, 40, 52, 44, 58, 46, 50, 42, 48, 62, 45, 41, 50, 96, 74, 55, 47, 43, 49, 45, 41, 47, 44,
 ];
+
+const STATS = [
+  {
+    value: 5,
+    suffix: " min",
+    label: "Entre verificações",
+    icon: Timer,
+    detail: "Timeout de 10 s e até 3 redirecionamentos.",
+  },
+  {
+    value: 2,
+    label: "Falhas para abrir incidente",
+    icon: ShieldAlert,
+    detail: "Sem alarme falso na primeira oscilação.",
+  },
+  {
+    value: 3,
+    label: "Janelas de disponibilidade",
+    icon: History,
+    detail: "24 horas, 7 dias e 30 dias com gráfico.",
+  },
+  {
+    value: 0,
+    prefix: "R$ ",
+    label: "Custo mensal",
+    icon: Wallet,
+    detail: "Cabe no plano gratuito da Cloudflare.",
+  },
+] as const;
 
 function LoginCta({ size = "lg", className }: { size?: "default" | "lg"; className?: string }) {
   return (
@@ -141,83 +187,900 @@ function LoginCta({ size = "lg", className }: { size?: "default" | "lg"; classNa
 }
 
 function HeroPreview() {
-  return (
-    <div className="relative mx-auto w-full max-w-lg lg:max-w-none" aria-hidden="true">
-      <div className="from-primary/20 to-primary/5 absolute -inset-6 -z-10 rounded-[2.5rem] bg-gradient-to-br blur-2xl" />
+  const ref = useRef<HTMLDivElement>(null);
+  const reduceMotion = useReducedMotion();
+  const { scrollYProgress } = useScroll({
+    target: ref,
+    offset: ["start end", "end start"],
+  });
+  const rotateX = useTransform(scrollYProgress, [0, 0.55], reduceMotion ? [0, 0] : [14, 3]);
+  const translateY = useTransform(scrollYProgress, [0, 0.55], reduceMotion ? [0, 0] : [26, 0]);
 
-      <div className="bg-card/90 relative rounded-2xl border p-3 shadow-2xl shadow-black/10 backdrop-blur sm:p-4 dark:shadow-black/40">
-        <div className="bg-muted/60 flex items-center justify-between gap-3 rounded-xl px-3 py-2">
-          <div className="flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full bg-red-400/80" />
-            <span className="size-2.5 rounded-full bg-amber-400/80" />
-            <span className="size-2.5 rounded-full bg-emerald-400/80" />
+  return (
+    <div ref={ref} className="relative mx-auto w-full max-w-2xl" aria-hidden="true">
+      <div className="bg-primary/10 pointer-events-none absolute -inset-8 -z-10 blur-3xl" />
+
+      <motion.div
+        style={{ rotateX, y: translateY, transformPerspective: 1400 }}
+        className="relative will-change-transform"
+      >
+        <div className="dark bg-background text-foreground relative border border-white/10 p-2 shadow-2xl shadow-black/30 sm:p-3">
+          <CornerAccents accent />
+          <span className="border-primary absolute -top-px -left-px size-6 border-t-2 border-l-2" />
+          <span className="border-primary absolute -right-px -bottom-px size-6 border-r-2 border-b-2" />
+
+          <div className="border-border flex items-center justify-between gap-3 border-b px-3 py-2.5">
+            <div className="flex items-center gap-1.5">
+              <span className="size-2 bg-red-400/80" />
+              <span className="size-2 bg-amber-400/80" />
+              <span className="bg-primary size-2" />
+            </div>
+            <span className="text-muted-foreground font-mono text-[0.625rem] tracking-[0.16em] uppercase">
+              Sentinela / painel — exemplo
+            </span>
+            <span className="bg-primary/15 text-primary border-primary/30 border px-1.5 py-0.5 font-mono text-[0.5625rem] font-bold tracking-widest uppercase">
+              ao vivo
+            </span>
           </div>
-          <span className="text-muted-foreground text-[0.6875rem] font-medium">
-            Exemplo ilustrativo
+
+          <div className="grid gap-3 p-3 sm:grid-cols-[1.15fr_0.85fr] sm:p-4">
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-semibold tracking-tight">Seus monitores</p>
+                  <p className="text-muted-foreground font-mono text-[0.625rem] tracking-wider uppercase">
+                    Visão geral · dados fictícios
+                  </p>
+                </div>
+                <span className="border-border text-muted-foreground border px-2 py-1 font-mono text-[0.625rem] tracking-wider uppercase">
+                  3 monitores
+                </span>
+              </div>
+
+              <ul className="space-y-2">
+                {MOCK_MONITORS.map((monitor) => {
+                  const tone =
+                    monitor.status === "No ar"
+                      ? "border-primary/30 bg-primary/10 text-primary"
+                      : monitor.status === "Fora do ar"
+                        ? "border-red-500/40 bg-red-500/10 text-red-300"
+                        : "border-white/15 bg-white/5 text-zinc-400";
+                  return (
+                    <li
+                      key={monitor.name}
+                      className="border-border bg-card/60 flex items-center justify-between gap-3 border px-3 py-2.5"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-[0.8125rem] font-semibold">{monitor.name}</p>
+                        <p className="text-muted-foreground truncate font-mono text-[0.625rem]">
+                          {monitor.host}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <span
+                          className={cn(
+                            "border px-1.5 py-0.5 font-mono text-[0.5625rem] font-bold tracking-wider uppercase",
+                            tone,
+                          )}
+                        >
+                          {monitor.status}
+                        </span>
+                        <span className="text-muted-foreground font-mono text-[0.5625rem]">
+                          {monitor.detail}
+                        </span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              <div className="border-border bg-card/60 flex-1 border p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-muted-foreground font-mono text-[0.625rem] tracking-wider uppercase">
+                    Disponibilidade 24 h
+                  </p>
+                  <span className="text-primary font-mono text-[0.6875rem] font-bold">99,9%</span>
+                </div>
+                <p className="mt-1.5 text-2xl font-semibold tracking-tight tabular-nums">98,7%</p>
+                <div className="mt-3 grid grid-cols-3 gap-1.5">
+                  {[
+                    { label: "24 h", value: "98,7%" },
+                    { label: "7 d", value: "99,4%" },
+                    { label: "30 d", value: "99,1%" },
+                  ].map((item) => (
+                    <div key={item.label} className="border-border bg-background/60 border p-2">
+                      <p className="text-muted-foreground font-mono text-[0.5625rem] tracking-wider uppercase">
+                        {item.label}
+                      </p>
+                      <p className="mt-0.5 text-xs font-semibold tabular-nums">{item.value}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="border-border bg-card/60 border p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-muted-foreground font-mono text-[0.625rem] tracking-wider uppercase">
+                    Tempo de resposta
+                  </p>
+                  <span className="text-muted-foreground font-mono text-[0.5625rem] uppercase">
+                    últimos 30 min
+                  </span>
+                </div>
+                <div className="mt-3 flex h-16 items-end gap-1">
+                  {MOCK_BARS.map((height, index) => (
+                    <span
+                      key={index}
+                      style={{ height: `${height}%` }}
+                      className={cn(
+                        "flex-1",
+                        index >= 14 && index <= 15 ? "bg-red-500/80" : "bg-primary/55",
+                      )}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="dark border-border bg-card/95 text-foreground absolute -bottom-6 -left-2 hidden items-center gap-3 border px-4 py-3 shadow-xl backdrop-blur sm:flex lg:-left-8">
+          <span className="bg-primary/15 text-primary grid size-9 place-items-center border border-primary/30">
+            <BellRing className="size-4" />
+          </span>
+          <div>
+            <p className="font-mono text-[0.6875rem] font-bold tracking-wider uppercase">
+              Aviso enviado no Discord
+            </p>
+            <p className="text-muted-foreground font-mono text-[0.625rem]">
+              Loja online ficou fora do ar
+            </p>
+          </div>
+        </div>
+
+        <div className="dark border-border bg-card/95 text-foreground absolute -top-5 -right-2 hidden items-center gap-2 border px-3 py-2 shadow-xl backdrop-blur md:flex lg:-right-6">
+          <CircleAlert className="size-3.5 text-red-400" />
+          <span className="font-mono text-[0.625rem] font-bold tracking-wider uppercase">
+            Incidente aberto após 2 falhas
           </span>
         </div>
-
-        <div className="px-1 pt-4 pb-1">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-sm font-semibold">Seus monitores</p>
-              <p className="text-muted-foreground text-xs">Visão geral · dados fictícios</p>
-            </div>
-            <Badge variant="muted">3 monitores</Badge>
-          </div>
-
-          <ul className="mt-4 space-y-2">
-            {MOCK_MONITORS.map((monitor) => (
-              <li
-                key={monitor.name}
-                className="bg-background/70 flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold">{monitor.name}</p>
-                  <p className="text-muted-foreground truncate text-xs">{monitor.host}</p>
-                </div>
-                <div className="flex shrink-0 flex-col items-end gap-1">
-                  <StatusBadge status={monitor.status} className="px-2 py-0.5 text-[0.6875rem]" />
-                  <span className="text-muted-foreground text-[0.6875rem]">{monitor.detail}</span>
-                </div>
-              </li>
-            ))}
-          </ul>
-
-          <div className="mt-4 rounded-xl border px-3 pt-3 pb-2">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-muted-foreground text-xs font-medium">
-                Tempo de resposta · exemplo
-              </p>
-              <span className="text-muted-foreground text-[0.6875rem]">últimos 30 min</span>
-            </div>
-            <div className="mt-3 flex h-16 items-end gap-1">
-              {MOCK_BARS.map((height, index) => (
-                <span
-                  key={index}
-                  style={{ height: `${height}%` }}
-                  className={
-                    index >= 14 && index <= 15
-                      ? "bg-destructive/70 flex-1 rounded-t-sm"
-                      : "bg-primary/55 flex-1 rounded-t-sm"
-                  }
-                />
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="bg-card/95 absolute -bottom-5 -left-2 hidden items-center gap-3 rounded-xl border px-4 py-3 shadow-lg backdrop-blur sm:flex lg:-left-6">
-        <span className="grid size-9 place-items-center rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">
-          <BellRing className="size-4" />
-        </span>
-        <div>
-          <p className="text-xs font-semibold">Aviso enviado no Discord</p>
-          <p className="text-muted-foreground text-[0.6875rem]">Loja online ficou fora do ar</p>
-        </div>
-      </div>
+      </motion.div>
     </div>
+  );
+}
+
+function Hero({
+  user,
+  loginAlert,
+  onDismissAlert,
+}: {
+  user: { login: string } | null;
+  loginAlert: {
+    variant: "destructive" | "warning";
+    title: string;
+    description: string;
+  } | null;
+  onDismissAlert: () => void;
+}) {
+  const [wordIndex, setWordIndex] = useState(0);
+  const reduceMotion = useReducedMotion();
+
+  useEffect(() => {
+    if (reduceMotion) {
+      return;
+    }
+    const interval = window.setInterval(() => {
+      setWordIndex((previous) => (previous + 1) % ROTATING_WORDS.length);
+    }, 2800);
+    return () => window.clearInterval(interval);
+  }, [reduceMotion]);
+
+  const parent = {
+    hidden: { opacity: 0 },
+    visible: {
+      opacity: 1,
+      transition: { staggerChildren: 0.1, delayChildren: 0.08 },
+    },
+  };
+  const item = {
+    hidden: { opacity: 0, y: 22 },
+    visible: {
+      opacity: 1,
+      y: 0,
+      transition: { duration: 0.85, ease: [0.16, 1, 0.3, 1] as const },
+    },
+  };
+
+  return (
+    <section className="relative isolate overflow-hidden pt-10 pb-24 sm:pt-16 sm:pb-28 lg:pt-20 lg:pb-32">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
+        <div className="bg-dot-grid absolute inset-0 opacity-70" />
+        <div className="hero-glow absolute top-[18%] left-1/2 h-[420px] w-[720px] max-w-[130vw] -translate-x-1/2 -translate-y-1/2 blur-2xl" />
+        <div className="bg-border absolute top-24 right-0 left-0 hidden h-px lg:block" />
+        <div className="bg-border absolute right-0 bottom-24 left-0 hidden h-px lg:block" />
+        <div className="bg-border absolute top-0 bottom-0 left-8 hidden w-px lg:block" />
+        <div className="bg-border absolute top-0 right-8 bottom-0 hidden w-px lg:block" />
+        <Crosshair className="top-24 left-8 hidden -translate-x-1/2 -translate-y-1/2 lg:block" />
+        <Crosshair className="top-24 right-8 hidden translate-x-1/2 -translate-y-1/2 lg:block" />
+        <Crosshair className="bottom-24 left-8 hidden -translate-x-1/2 translate-y-1/2 lg:block" />
+        <Crosshair className="right-8 bottom-24 hidden translate-x-1/2 translate-y-1/2 lg:block" />
+        <div className="border-border/70 absolute top-1/2 -left-48 hidden size-[520px] -translate-y-1/2 rounded-full border lg:block">
+          <div className="border-border/60 absolute inset-16 rounded-full border border-dashed" />
+          <div className="border-border/50 absolute inset-32 rounded-full border" />
+        </div>
+      </div>
+
+      <div className="shell">
+        {loginAlert ? (
+          <Alert variant={loginAlert.variant} className="mb-10">
+            <CircleAlert aria-hidden="true" />
+            <div className="col-start-2 flex items-start justify-between gap-4">
+              <div className="space-y-0.5">
+                <AlertTitle>{loginAlert.title}</AlertTitle>
+                <AlertDescription>{loginAlert.description}</AlertDescription>
+              </div>
+              <button
+                type="button"
+                onClick={onDismissAlert}
+                aria-label="Fechar aviso"
+                className="-mt-1 -mr-1 grid size-9 shrink-0 cursor-pointer place-items-center transition-colors hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-offset-2 dark:hover:bg-white/10"
+              >
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            </div>
+          </Alert>
+        ) : null}
+
+        <motion.div
+          className="mx-auto flex max-w-4xl flex-col items-center text-center"
+          variants={parent}
+          initial="hidden"
+          animate="visible"
+        >
+          <motion.div variants={item}>
+            <p className="border-border bg-card/60 text-primary inline-flex items-center gap-2.5 border px-3.5 py-1.5 font-mono text-[0.6875rem] font-bold tracking-[0.16em] uppercase backdrop-blur-sm">
+              <span className="relative flex size-1.5" aria-hidden="true">
+                <span className="bg-primary absolute inline-flex size-full animate-ping opacity-60 motion-reduce:animate-none" />
+                <span className="bg-primary relative inline-flex size-1.5" />
+              </span>
+              Monitoramento gratuito · sem cartão
+            </p>
+          </motion.div>
+
+          <motion.div variants={item} className="mt-7">
+            <h1 className="font-heading text-[clamp(2.7rem,8vw,5.9rem)] leading-[0.92] font-medium tracking-[-0.045em] text-balance">
+              <span className="block">Seu site caiu?</span>
+              <span className="mt-1 block">
+                Você descobre{" "}
+                <span className="relative inline-grid min-w-[6.2ch] justify-items-start align-baseline">
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.span
+                      key={reduceMotion ? ROTATING_WORDS[0] : ROTATING_WORDS[wordIndex]}
+                      className="text-primary inline-block"
+                      initial={
+                        reduceMotion ? false : { opacity: 0, y: "0.35em", filter: "blur(4px)" }
+                      }
+                      animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+                      exit={
+                        reduceMotion ? undefined : { opacity: 0, y: "-0.35em", filter: "blur(4px)" }
+                      }
+                      transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                    >
+                      {reduceMotion ? ROTATING_WORDS[0] : ROTATING_WORDS[wordIndex]}
+                    </motion.span>
+                  </AnimatePresence>
+                </span>
+              </span>
+            </h1>
+          </motion.div>
+
+          <motion.p
+            variants={item}
+            className="text-muted-foreground mt-7 max-w-2xl font-mono text-sm leading-relaxed text-pretty sm:text-base"
+          >
+            O SentinelX verifica seus sites a cada 5 minutos, registra cada queda e avisa no
+            Discord. Simples assim — sem cartão de crédito e sem instalar nada.
+          </motion.p>
+
+          <motion.div
+            variants={item}
+            className="mt-9 flex w-full flex-col items-stretch justify-center gap-3 sm:w-auto sm:flex-row sm:items-center"
+          >
+            {user ? (
+              <Button asChild size="lg" className="w-full sm:w-auto">
+                <Link to="/app">
+                  Abrir painel
+                  <ArrowRight aria-hidden="true" />
+                </Link>
+              </Button>
+            ) : (
+              <LoginCta className="w-full sm:w-auto" />
+            )}
+            <Button asChild size="lg" variant="outline" className="w-full sm:w-auto">
+              <Link to="/demo">
+                <Eye aria-hidden="true" />
+                Ver demonstração
+              </Link>
+            </Button>
+          </motion.div>
+
+          <motion.ul
+            variants={item}
+            className="text-muted-foreground mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 font-mono text-[0.6875rem] tracking-wider uppercase"
+          >
+            <li className="flex items-center gap-1.5">
+              <Check className="text-primary size-3.5" aria-hidden="true" />
+              Plano gratuito
+            </li>
+            <li className="flex items-center gap-1.5">
+              <Check className="text-primary size-3.5" aria-hidden="true" />
+              Até 5 monitores
+            </li>
+            <li className="flex items-center gap-1.5">
+              <Check className="text-primary size-3.5" aria-hidden="true" />
+              Alertas no Discord
+            </li>
+          </motion.ul>
+        </motion.div>
+
+        <motion.div
+          className="mt-16 sm:mt-20"
+          initial={reduceMotion ? false : { opacity: 0, y: 34 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 1, delay: 0.35, ease: [0.16, 1, 0.3, 1] }}
+        >
+          <HeroPreview />
+        </motion.div>
+      </div>
+    </section>
+  );
+}
+
+function StatsSection() {
+  return (
+    <section className="relative border-y py-20 md:py-28">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
+        <div className="bg-border absolute top-0 bottom-0 left-8 hidden w-px lg:block" />
+        <div className="bg-border absolute top-0 right-8 bottom-0 hidden w-px lg:block" />
+      </div>
+
+      <div className="shell">
+        <Reveal className="mx-auto flex max-w-3xl flex-col items-center text-center">
+          <SectionLabel>Telemetria</SectionLabel>
+          <h2 className="font-heading mt-5 text-4xl leading-[1.02] font-medium tracking-[-0.035em] text-balance sm:text-5xl lg:text-[3.75rem]">
+            Tudo o que importa para saber se <span className="text-primary">está no ar</span>
+          </h2>
+          <p className="text-muted-foreground mt-5 max-w-2xl font-mono text-sm leading-relaxed text-pretty">
+            Sem painéis complicados nem dezenas de abas. Só o essencial, bem feito, para você
+            descobrir uma queda em minutos — e não pelo cliente.
+          </p>
+        </Reveal>
+
+        <div className="mt-14 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {STATS.map((stat, index) => {
+            const Icon = stat.icon;
+            return (
+              <Reveal key={stat.label} delay={index * 0.08}>
+                <div className="group border-border bg-card/60 relative h-full border p-7 transition-colors duration-300 hover:border-primary/40 hover:bg-primary/[0.03]">
+                  <CornerAccents />
+                  <div className="flex items-start justify-between gap-4">
+                    <Icon
+                      className="text-primary size-6 transition-transform duration-300 group-hover:scale-110"
+                      aria-hidden="true"
+                    />
+                    <span className="text-muted-foreground font-mono text-[0.625rem] font-bold tracking-[0.18em] uppercase">
+                      0{index + 1}
+                    </span>
+                  </div>
+                  <p className="font-mono mt-8 text-4xl font-bold tracking-tight tabular-nums lg:text-5xl">
+                    <CountUp
+                      to={stat.value}
+                      prefix={"prefix" in stat ? stat.prefix : ""}
+                      suffix={"suffix" in stat ? stat.suffix : ""}
+                    />
+                  </p>
+                  <p className="font-mono mt-2 text-[0.6875rem] font-bold tracking-[0.14em] uppercase">
+                    {stat.label}
+                  </p>
+                  <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
+                    {stat.detail}
+                  </p>
+                </div>
+              </Reveal>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function FeatureVisual({ kind }: { kind: Feature["visual"] }) {
+  if (kind === "check") {
+    return (
+      <div className="mt-7 border-t pt-5">
+        <div className="flex items-center justify-between gap-3 font-mono text-[0.625rem] tracking-wider text-muted-foreground uppercase">
+          <span>Linha do tempo · 30 min</span>
+          <span className="text-primary">HTTP 200–299</span>
+        </div>
+        <div className="mt-3 flex h-12 items-end gap-1" aria-hidden="true">
+          {[44, 52, 48, 60, 55, 62, 58, 54, 46, 52, 66, 59, 50, 57, 64, 61, 55, 49, 53, 58].map(
+            (height, index) => (
+              <span
+                key={index}
+                style={{ height: `${height}%` }}
+                className={index === 11 ? "bg-primary flex-1" : "bg-primary/35 flex-1"}
+              />
+            ),
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (kind === "incident") {
+    return (
+      <div className="mt-7 grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-t pt-5 font-mono text-[0.625rem] tracking-wider uppercase">
+        <span className="border border-red-300 bg-red-50 px-2 py-2 text-center text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
+          Falha 1
+        </span>
+        <ArrowRight className="text-muted-foreground size-3.5" aria-hidden="true" />
+        <span className="border-primary/40 bg-primary/10 text-primary px-2 py-2 text-center border">
+          Falha 2 · abre
+        </span>
+        <span className="text-muted-foreground col-span-3 mt-1 text-center text-[0.625rem]">
+          1 sucesso fecha o incidente
+        </span>
+      </div>
+    );
+  }
+
+  if (kind === "discord") {
+    return (
+      <div className="mt-7 border-t pt-5">
+        <div className="border-border bg-background/70 flex gap-3 border p-3">
+          <span className="bg-primary/15 text-primary grid size-8 shrink-0 place-items-center border border-primary/30">
+            <BellRing className="size-3.5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0 font-mono text-[0.6875rem] leading-relaxed">
+            <p className="font-bold tracking-wider uppercase">SentinelX</p>
+            <p className="text-muted-foreground">Loja online ficou fora do ar</p>
+            <p className="text-muted-foreground mt-0.5 text-[0.625rem]">HTTP 503 · há 2 min</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (kind === "history") {
+    return (
+      <div className="mt-7 grid grid-cols-3 gap-2 border-t pt-5">
+        {[
+          { label: "24 h", value: "99,9%" },
+          { label: "7 d", value: "99,4%" },
+          { label: "30 d", value: "99,1%" },
+        ].map((item) => (
+          <div key={item.label} className="border-border bg-background/60 border p-3">
+            <p className="text-muted-foreground font-mono text-[0.625rem] font-bold tracking-wider uppercase">
+              {item.label}
+            </p>
+            <p className="mt-1 font-mono text-lg font-bold tabular-nums">{item.value}</p>
+          </div>
+        ))}
+        <div className="col-span-3 flex h-8 items-end gap-0.5" aria-hidden="true">
+          {[50, 62, 48, 55, 70, 60, 52, 44, 58, 64, 54, 48, 66, 72, 56, 50, 60, 68, 58, 52].map(
+            (height, index) => (
+              <span
+                key={index}
+                style={{ height: `${height}%` }}
+                className={index === 8 ? "bg-red-500/70 flex-1" : "bg-primary/35 flex-1"}
+              />
+            ),
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (kind === "status") {
+    return (
+      <div className="mt-7 border-t pt-5">
+        <div className="border-border bg-background/70 flex items-center justify-between gap-2 border px-3 py-2.5 font-mono text-[0.6875rem]">
+          <span className="text-primary truncate">/status/7k2m9x4p1q8a</span>
+          <span className="text-muted-foreground flex shrink-0 items-center gap-1 tracking-wider uppercase">
+            copiar <ArrowUpRight className="size-3" aria-hidden="true" />
+          </span>
+        </div>
+        <p className="text-muted-foreground mt-3 font-mono text-[0.625rem] tracking-wider uppercase">
+          Só nome, hostname e status — nunca seus dados
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-7 flex flex-wrap gap-2 border-t pt-5">
+      {["Login GitHub", "Cookie HttpOnly", "Anti-SSRF", "Rate limit", "Webhook AES-GCM"].map(
+        (item) => (
+          <span
+            key={item}
+            className="border-border bg-background/60 flex items-center gap-1.5 border px-2.5 py-1.5 font-mono text-[0.625rem] font-bold tracking-wider uppercase"
+          >
+            <Check className="text-primary size-3" aria-hidden="true" />
+            {item}
+          </span>
+        ),
+      )}
+    </div>
+  );
+}
+
+function FeaturesSection() {
+  return (
+    <section id="recursos" className="relative scroll-mt-24 overflow-hidden py-20 md:py-28">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
+        <div className="bg-dot-grid absolute inset-0 opacity-50" />
+      </div>
+
+      <div className="shell">
+        <Reveal className="mx-auto flex max-w-3xl flex-col items-center text-center">
+          <SectionLabel>Recursos</SectionLabel>
+          <h2 className="font-heading mt-5 text-4xl leading-[1.02] font-medium tracking-[-0.035em] text-balance sm:text-5xl lg:text-[3.75rem]">
+            Monitoramento sem ruído, feito para{" "}
+            <span className="text-primary">saber se está no ar</span>
+          </h2>
+          <p className="text-muted-foreground mt-5 max-w-2xl font-mono text-sm leading-relaxed text-pretty">
+            Seis peças que resolvem o essencial sem transformar seu monitoramento em um segundo
+            emprego.
+          </p>
+        </Reveal>
+
+        <div className="mt-14 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {FEATURES.map((feature, index) => {
+            const Icon = feature.icon;
+            return (
+              <Reveal
+                key={feature.title}
+                delay={(index % 3) * 0.07}
+                className={cn("h-full", feature.span)}
+              >
+                <article className="group border-border bg-card/60 hover:border-primary/40 hover:bg-primary/[0.03] relative flex h-full flex-col border p-6 transition-colors duration-300 sm:p-8">
+                  <CornerAccents />
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-primary bg-primary/10 border-primary/25 grid size-10 place-items-center border transition-transform duration-300 group-hover:scale-105">
+                      <Icon className="size-[1.15rem]" aria-hidden="true" />
+                    </span>
+                    <span className="text-muted-foreground font-mono text-[0.625rem] font-bold tracking-[0.18em] uppercase">
+                      [ 0{index + 1} ]
+                    </span>
+                  </div>
+                  <h3 className="mt-5 text-xl font-semibold tracking-tight text-balance">
+                    {feature.title}
+                  </h3>
+                  <p className="text-muted-foreground mt-2.5 text-sm leading-relaxed">
+                    {feature.description}
+                  </p>
+                  <div className="mt-auto">
+                    <FeatureVisual kind={feature.visual} />
+                  </div>
+                </article>
+              </Reveal>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function HowItWorksSection() {
+  return (
+    <section
+      id="como-funciona"
+      className="relative scroll-mt-24 overflow-hidden border-y py-20 md:py-28"
+    >
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
+        <div className="bg-grid absolute inset-0 opacity-60" />
+      </div>
+
+      <div className="shell">
+        <Reveal className="mx-auto flex max-w-3xl flex-col items-center text-center">
+          <SectionLabel>Como funciona</SectionLabel>
+          <h2 className="font-heading mt-5 text-4xl leading-[1.02] font-medium tracking-[-0.035em] text-balance sm:text-5xl lg:text-[3.75rem]">
+            Do login ao primeiro alerta em <span className="text-primary">três passos</span>
+          </h2>
+          <p className="text-muted-foreground mt-5 max-w-2xl font-mono text-sm leading-relaxed text-pretty">
+            Você não precisa configurar servidor, instalar agente nem mexer em DNS.
+          </p>
+        </Reveal>
+
+        <ol className="mt-14 grid gap-4 md:grid-cols-3">
+          {STEPS.map((step, index) => (
+            <Reveal key={step.number} delay={index * 0.1} className="h-full">
+              <li className="group border-border bg-card/70 relative flex h-full flex-col border p-6 sm:p-8">
+                <CornerAccents />
+                <div className="flex items-start justify-between gap-4">
+                  <span
+                    className="font-heading text-primary text-5xl leading-none font-medium tracking-tighter tabular-nums sm:text-6xl"
+                    aria-hidden="true"
+                  >
+                    {step.number.padStart(2, "0")}
+                  </span>
+                  <span className="text-muted-foreground font-mono text-[0.625rem] font-bold tracking-[0.18em] uppercase">
+                    Passo {step.number}
+                  </span>
+                </div>
+                <div className="bg-border mt-6 h-px w-full" />
+                <h3 className="mt-6 text-xl font-semibold tracking-tight">
+                  <span className="sr-only">Passo {step.number}: </span>
+                  {step.title}
+                </h3>
+                <p className="text-muted-foreground mt-2.5 text-sm leading-relaxed">
+                  {step.description}
+                </p>
+              </li>
+            </Reveal>
+          ))}
+        </ol>
+
+        <Reveal delay={0.15} className="mt-4">
+          <div className="border-border bg-card/70 relative flex flex-col gap-4 border p-5 sm:flex-row sm:gap-5 sm:p-6">
+            <CornerAccents />
+            <span className="bg-primary/10 text-primary border-primary/25 grid size-10 shrink-0 place-items-center border">
+              <Info className="size-5" aria-hidden="true" />
+            </span>
+            <div className="space-y-1.5">
+              <h3 className="font-mono text-xs font-bold tracking-[0.12em] uppercase">
+                Regras claras, sem surpresa
+              </h3>
+              <p className="text-muted-foreground text-sm leading-relaxed">
+                <strong className="text-foreground font-semibold">No ar</strong> é uma resposta
+                final HTTP 200–299 em até 10 segundos, com no máximo 3 redirecionamentos. Um monitor
+                pausado aparece como{" "}
+                <strong className="text-foreground font-semibold">Pausado</strong> e o tempo de
+                pausa não conta na disponibilidade. Ao retomar, um incidente aberto só fecha depois
+                de uma verificação bem-sucedida.
+              </p>
+            </div>
+          </div>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+function DemoSection() {
+  return (
+    <section className="py-20 md:py-28">
+      <div className="shell">
+        <Reveal>
+          <div className="border-border bg-card relative overflow-hidden border p-6 sm:p-10 lg:p-14">
+            <CornerAccents />
+            <div
+              aria-hidden="true"
+              className="bg-dot-grid pointer-events-none absolute inset-0 opacity-60"
+            />
+            <div
+              aria-hidden="true"
+              className="hero-glow pointer-events-none absolute -top-24 -right-16 size-80"
+            />
+            <div className="relative grid gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
+              <div className="max-w-2xl">
+                <Badge variant="outline" className="bg-background/60">
+                  <Eye aria-hidden="true" />
+                  Demonstração
+                </Badge>
+                <h2 className="font-heading mt-5 text-3xl leading-[1.02] font-medium tracking-[-0.035em] text-balance sm:text-4xl lg:text-5xl">
+                  Veja o painel por dentro, <span className="text-primary">sem criar conta</span>
+                </h2>
+                <p className="text-muted-foreground mt-4 text-base leading-relaxed">
+                  Um cenário de exemplo com três monitores: um no ar, um fora do ar com incidente
+                  aberto e um pausado. Os dados são fictícios, somente leitura e claramente
+                  identificados como exemplo.
+                </p>
+                <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+                  <Button asChild size="lg">
+                    <Link to="/demo">
+                      Explorar demonstração
+                      <ArrowRight aria-hidden="true" />
+                    </Link>
+                  </Button>
+                  <Button asChild size="lg" variant="outline">
+                    <Link to="/#como-funciona">
+                      Ver como funciona
+                      <ArrowUpRight aria-hidden="true" />
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+
+              <div
+                aria-hidden="true"
+                className="dark border-border bg-background text-foreground relative border p-2 shadow-xl shadow-black/15"
+              >
+                <CornerAccents />
+                <div className="border-border flex items-center justify-between border-b px-3 py-2">
+                  <span className="text-muted-foreground font-mono text-[0.625rem] tracking-[0.16em] uppercase">
+                    /demo — somente leitura
+                  </span>
+                  <span className="bg-primary/15 text-primary border-primary/30 border px-1.5 py-0.5 font-mono text-[0.5625rem] font-bold tracking-widest uppercase">
+                    exemplo
+                  </span>
+                </div>
+                <div className="space-y-2 p-3">
+                  {MOCK_MONITORS.map((monitor) => {
+                    const tone =
+                      monitor.status === "No ar"
+                        ? "border-primary/30 bg-primary/10 text-primary"
+                        : monitor.status === "Fora do ar"
+                          ? "border-red-500/40 bg-red-500/10 text-red-300"
+                          : "border-white/15 bg-white/5 text-zinc-400";
+                    return (
+                      <div
+                        key={monitor.name}
+                        className="border-border bg-card/60 flex items-center justify-between gap-3 border px-3 py-2.5"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-semibold">{monitor.name}</p>
+                          <p className="text-muted-foreground truncate font-mono text-[0.625rem]">
+                            {monitor.host}
+                          </p>
+                        </div>
+                        <span
+                          className={cn(
+                            "border px-1.5 py-0.5 font-mono text-[0.5625rem] font-bold tracking-wider uppercase",
+                            tone,
+                          )}
+                        >
+                          {monitor.status}
+                        </span>
+                      </div>
+                    );
+                  })}
+                  <div className="border-border grid grid-cols-3 gap-2 border p-3">
+                    {[
+                      { label: "No ar", value: "1" },
+                      { label: "Fora do ar", value: "1" },
+                      { label: "Pausados", value: "1" },
+                    ].map((stat) => (
+                      <div key={stat.label}>
+                        <p className="text-muted-foreground font-mono text-[0.5625rem] tracking-wider uppercase">
+                          {stat.label}
+                        </p>
+                        <p className="font-mono text-lg font-bold tabular-nums">{stat.value}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+function FaqSection() {
+  return (
+    <section id="perguntas" className="scroll-mt-24 pb-20 md:pb-28">
+      <div className="shell grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-14">
+        <Reveal>
+          <SectionLabel>Perguntas frequentes</SectionLabel>
+          <h2 className="font-heading mt-5 text-3xl leading-[1.02] font-medium tracking-[-0.035em] text-balance sm:text-4xl lg:text-5xl">
+            Dúvidas? <span className="text-primary">A gente responde.</span>
+          </h2>
+          <p className="text-muted-foreground mt-4 max-w-md text-base leading-relaxed">
+            O que você precisa saber antes de colocar seus sites para monitorar.
+          </p>
+        </Reveal>
+
+        <Reveal delay={0.1}>
+          <div className="border-border border-t">
+            {FAQ_ITEMS.map((item, index) => (
+              <details
+                key={item.question}
+                className="group border-border border-b"
+                open={index === 0}
+              >
+                <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 py-5 text-left text-sm font-semibold select-none sm:text-base [&::-webkit-details-marker]:hidden">
+                  <span className="flex items-start gap-4">
+                    <span className="text-primary font-mono text-[0.6875rem] font-bold tracking-widest">
+                      0{index + 1}
+                    </span>
+                    {item.question}
+                  </span>
+                  <ChevronDown
+                    className="text-muted-foreground size-4 shrink-0 transition-transform group-open:rotate-180"
+                    aria-hidden="true"
+                  />
+                </summary>
+                <p className="text-muted-foreground pr-6 pb-6 pl-9 text-sm leading-relaxed">
+                  {item.answer}
+                </p>
+              </details>
+            ))}
+          </div>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+function FinalCta({ user }: { user: { login: string } | null }) {
+  return (
+    <section className="pb-20 sm:pb-28">
+      <div className="shell">
+        <Reveal>
+          <div className="bg-primary text-primary-foreground relative overflow-hidden px-6 py-12 sm:px-12 sm:py-16">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 opacity-[0.16] [background-image:radial-gradient(circle_at_center,currentColor_1px,transparent_1px)] [background-size:22px_22px]"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-32 -right-24 size-80 rounded-full border border-current opacity-20"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-6 -bottom-36 size-96 rounded-full border border-dashed border-current opacity-20"
+            />
+            <div className="relative mx-auto max-w-3xl text-center">
+              <span className="border-primary-foreground/30 bg-primary-foreground/10 inline-flex items-center gap-2 border px-3 py-1.5 font-mono text-[0.6875rem] font-bold tracking-[0.14em] uppercase">
+                <Clock3 className="size-3.5" aria-hidden="true" />
+                Leva menos de um minuto
+              </span>
+              <h2 className="font-heading mt-6 text-4xl leading-[0.98] font-medium tracking-[-0.04em] text-balance sm:text-5xl lg:text-6xl">
+                Durma tranquilo.
+                <br />O SentinelX fica de olho.
+              </h2>
+              <p className="text-primary-foreground/85 mx-auto mt-5 max-w-xl text-base leading-relaxed">
+                Entre com sua conta do GitHub, cadastre seus sites e receba o primeiro alerta no
+                Discord quando algo sair do ar.
+              </p>
+              <div className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
+                {user ? (
+                  <Button
+                    asChild
+                    size="lg"
+                    className="bg-primary-foreground text-primary hover:bg-primary-foreground/90 w-full sm:w-auto"
+                  >
+                    <Link to="/app">
+                      Abrir painel
+                      <ArrowRight aria-hidden="true" />
+                    </Link>
+                  </Button>
+                ) : (
+                  <Button
+                    asChild
+                    size="lg"
+                    className="bg-primary-foreground text-primary hover:bg-primary-foreground/90 w-full sm:w-auto"
+                  >
+                    <a href="/api/auth/github">
+                      <GithubIcon className="size-4" />
+                      Entrar com GitHub
+                    </a>
+                  </Button>
+                )}
+                <Button
+                  asChild
+                  size="lg"
+                  variant="outline"
+                  className="border-primary-foreground/40 text-primary-foreground hover:border-primary-foreground/70 hover:bg-primary-foreground/10 w-full sm:w-auto"
+                >
+                  <Link to="/demo">
+                    <Eye aria-hidden="true" />
+                    Ver demonstração
+                  </Link>
+                </Button>
+              </div>
+            </div>
+          </div>
+        </Reveal>
+      </div>
+    </section>
   );
 }
 
@@ -251,303 +1114,13 @@ export function LandingPage() {
 
   return (
     <PublicLayout variant="auth">
-      {/* Hero */}
-      <section className="relative overflow-hidden">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
-          <div className="bg-grid mask-fade-b absolute inset-0" />
-          <div className="hero-glow absolute -top-32 right-[-12%] size-[36rem] rounded-full blur-2xl" />
-          <div className="hero-glow-secondary absolute top-48 left-[-18%] size-[28rem] rounded-full blur-3xl" />
-        </div>
-
-        <div className="mx-auto max-w-6xl px-4 pt-10 sm:px-6 sm:pt-14 lg:pb-24">
-          {loginAlert ? (
-            <Alert variant={loginAlert.variant} className="mb-8">
-              <CircleAlert aria-hidden="true" />
-              <div className="col-start-2 flex items-start justify-between gap-4">
-                <div className="space-y-0.5">
-                  <AlertTitle>{loginAlert.title}</AlertTitle>
-                  <AlertDescription>{loginAlert.description}</AlertDescription>
-                </div>
-                <button
-                  type="button"
-                  onClick={dismissAlert}
-                  aria-label="Fechar aviso"
-                  className="-mt-1 -mr-1 grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg transition-colors hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-offset-2 dark:hover:bg-white/10"
-                >
-                  <X className="size-4" aria-hidden="true" />
-                </button>
-              </div>
-            </Alert>
-          ) : null}
-
-          <div className="grid items-center gap-14 lg:grid-cols-[1.05fr_0.95fr] lg:gap-12">
-            <div className="animate-fade-up">
-              <p className="border-primary/20 bg-primary/10 text-primary inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold">
-                <span className="relative flex size-2" aria-hidden="true">
-                  <span className="bg-primary absolute inline-flex size-full animate-ping rounded-full opacity-60 motion-reduce:animate-none" />
-                  <span className="bg-primary relative inline-flex size-2 rounded-full" />
-                </span>
-                Monitoramento gratuito para sites e projetos
-              </p>
-
-              <h1 className="mt-5 text-4xl font-bold tracking-tight text-balance sm:text-5xl lg:text-[3.4rem] lg:leading-[1.05]">
-                Seu site caiu? <span className="text-primary">Você descobre antes</span> dos seus
-                visitantes.
-              </h1>
-
-              <p className="text-muted-foreground mt-5 max-w-xl text-lg leading-relaxed">
-                O SentinelX verifica seus sites a cada 5 minutos, registra cada queda e avisa no
-                Discord. Simples assim — sem cartão de crédito e sem instalar nada.
-              </p>
-
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-                {user ? (
-                  <Button asChild size="lg" className="w-full sm:w-auto">
-                    <Link to="/app">
-                      Abrir painel
-                      <ArrowRight aria-hidden="true" />
-                    </Link>
-                  </Button>
-                ) : (
-                  <LoginCta className="w-full sm:w-auto" />
-                )}
-                <Button asChild size="lg" variant="outline" className="w-full sm:w-auto">
-                  <Link to="/demo">
-                    <Eye aria-hidden="true" />
-                    Ver demonstração
-                  </Link>
-                </Button>
-              </div>
-
-              <ul className="text-muted-foreground mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm">
-                <li className="flex items-center gap-1.5">
-                  <Check className="text-primary size-4" aria-hidden="true" />
-                  Plano gratuito
-                </li>
-                <li className="flex items-center gap-1.5">
-                  <Check className="text-primary size-4" aria-hidden="true" />
-                  Até 5 monitores por conta
-                </li>
-                <li className="flex items-center gap-1.5">
-                  <Check className="text-primary size-4" aria-hidden="true" />
-                  Alertas no Discord
-                </li>
-              </ul>
-            </div>
-
-            <div className="animate-fade-up [animation-delay:120ms]">
-              <HeroPreview />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Recursos */}
-      <section id="recursos" className="scroll-mt-24 py-16 sm:py-24">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="mx-auto max-w-2xl text-center">
-            <p className="text-primary text-xs font-semibold tracking-widest uppercase">Recursos</p>
-            <h2 className="mt-3 text-3xl font-bold tracking-tight text-balance sm:text-4xl">
-              Tudo o que importa para saber se está no ar
-            </h2>
-            <p className="text-muted-foreground mt-4 text-base leading-relaxed sm:text-lg">
-              Sem painéis complicados nem dezenas de abas. Só o essencial, bem feito, para você
-              descobrir uma queda em minutos — e não pelo cliente.
-            </p>
-          </div>
-
-          <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map((feature) => {
-              const Icon = feature.icon;
-              return (
-                <li
-                  key={feature.title}
-                  className="surface-gradient border-border rounded-2xl border p-6 transition-shadow hover:shadow-md"
-                >
-                  <span className="bg-primary/10 text-primary grid size-11 place-items-center rounded-xl">
-                    <Icon className="size-5" aria-hidden="true" />
-                  </span>
-                  <h3 className="mt-4 text-base font-semibold">{feature.title}</h3>
-                  <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
-                    {feature.description}
-                  </p>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      </section>
-
-      {/* Como funciona */}
-      <section id="como-funciona" className="bg-muted/40 scroll-mt-24 border-y py-16 sm:py-24">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <div className="mx-auto max-w-2xl text-center">
-            <p className="text-primary text-xs font-semibold tracking-widest uppercase">
-              Como funciona
-            </p>
-            <h2 className="mt-3 text-3xl font-bold tracking-tight text-balance sm:text-4xl">
-              Do login ao primeiro alerta em três passos
-            </h2>
-            <p className="text-muted-foreground mt-4 text-base leading-relaxed sm:text-lg">
-              Você não precisa configurar servidor, instalar agente nem mexer em DNS.
-            </p>
-          </div>
-
-          <ol className="mt-12 grid gap-4 md:grid-cols-3">
-            {STEPS.map((step) => (
-              <li key={step.number} className="bg-card rounded-2xl border p-6 shadow-sm">
-                <span
-                  className="bg-primary text-primary-foreground grid size-10 place-items-center rounded-xl text-base font-bold"
-                  aria-hidden="true"
-                >
-                  {step.number}
-                </span>
-                <h3 className="mt-4 text-base font-semibold">
-                  <span className="sr-only">Passo {step.number}: </span>
-                  {step.title}
-                </h3>
-                <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
-                  {step.description}
-                </p>
-              </li>
-            ))}
-          </ol>
-
-          <div className="bg-card mt-6 flex flex-col gap-3 rounded-2xl border p-5 sm:flex-row sm:gap-4 sm:p-6">
-            <span className="bg-primary/10 text-primary grid size-10 shrink-0 place-items-center rounded-xl">
-              <Info className="size-5" aria-hidden="true" />
-            </span>
-            <div className="space-y-1.5">
-              <h3 className="text-sm font-semibold">Regras claras, sem surpresa</h3>
-              <p className="text-muted-foreground text-sm leading-relaxed">
-                <strong className="text-foreground font-semibold">No ar</strong> é uma resposta
-                final HTTP 200–299 em até 10 segundos, com no máximo 3 redirecionamentos. Um monitor
-                pausado aparece como{" "}
-                <strong className="text-foreground font-semibold">Pausado</strong> e o tempo de
-                pausa não conta na disponibilidade. Ao retomar, um incidente aberto só fecha depois
-                de uma verificação bem-sucedida.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Demonstração */}
-      <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
-        <div className="surface-gradient relative overflow-hidden rounded-3xl border p-6 shadow-sm sm:p-10 lg:flex lg:items-center lg:justify-between lg:gap-10">
-          <div
-            aria-hidden="true"
-            className="bg-grid pointer-events-none absolute inset-0 opacity-60"
-          />
-          <div className="relative max-w-2xl">
-            <Badge variant="outline" className="bg-card">
-              <Eye aria-hidden="true" />
-              Demonstração
-            </Badge>
-            <h2 className="mt-4 text-2xl font-bold tracking-tight text-balance sm:text-3xl">
-              Veja o painel por dentro, sem criar conta
-            </h2>
-            <p className="text-muted-foreground mt-3 text-base leading-relaxed">
-              Um cenário de exemplo com três monitores: um no ar, um fora do ar com incidente aberto
-              e um pausado. Os dados são fictícios, somente leitura e claramente identificados como
-              exemplo.
-            </p>
-          </div>
-          <div className="relative mt-6 shrink-0 lg:mt-0">
-            <Button asChild size="lg" variant="outline" className="bg-card w-full sm:w-auto">
-              <Link to="/demo">
-                Explorar demonstração
-                <ArrowRight aria-hidden="true" />
-              </Link>
-            </Button>
-          </div>
-        </div>
-      </section>
-
-      {/* Perguntas frequentes */}
-      <section id="perguntas" className="scroll-mt-24 pb-16 sm:pb-24">
-        <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-[0.8fr_1.2fr]">
-          <div>
-            <p className="text-primary text-xs font-semibold tracking-widest uppercase">
-              Perguntas frequentes
-            </p>
-            <h2 className="mt-3 text-3xl font-bold tracking-tight text-balance sm:text-4xl">
-              Dúvidas? A gente responde.
-            </h2>
-            <p className="text-muted-foreground mt-4 text-base leading-relaxed">
-              O que você precisa saber antes de colocar seus sites para monitorar.
-            </p>
-          </div>
-
-          <div className="space-y-3">
-            {FAQ_ITEMS.map((item, index) => (
-              <details
-                key={item.question}
-                className="group bg-card rounded-2xl border px-5 open:shadow-sm"
-                open={index === 0}
-              >
-                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-4 text-left text-sm font-semibold select-none [&::-webkit-details-marker]:hidden">
-                  {item.question}
-                  <ChevronDown
-                    className="text-muted-foreground size-4 shrink-0 transition-transform group-open:rotate-180"
-                    aria-hidden="true"
-                  />
-                </summary>
-                <p className="text-muted-foreground pb-5 text-sm leading-relaxed">{item.answer}</p>
-              </details>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Chamada final */}
-      <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-6 sm:pb-28">
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-teal-800 via-teal-900 to-emerald-950 px-6 py-12 text-center text-white shadow-xl sm:px-12 sm:py-16">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_80%_at_50%_0%,rgba(94,234,212,0.28),transparent_70%)]"
-          />
-          <div className="relative mx-auto max-w-2xl">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-teal-50">
-              <Clock3 className="size-3.5" aria-hidden="true" />
-              Leva menos de um minuto
-            </span>
-            <h2 className="mt-5 text-3xl font-bold tracking-tight text-balance sm:text-4xl">
-              Durma tranquilo. O SentinelX fica de olho.
-            </h2>
-            <p className="mt-4 text-base leading-relaxed text-teal-100/90 sm:text-lg">
-              Entre com sua conta do GitHub, cadastre seus sites e receba o primeiro alerta no
-              Discord quando algo sair do ar.
-            </p>
-            <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row sm:items-center">
-              {user ? (
-                <Link
-                  to="/app"
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-white px-6 text-[0.9375rem] font-semibold text-teal-900 shadow-sm transition-colors hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                >
-                  Abrir painel
-                  <ArrowRight className="size-4" aria-hidden="true" />
-                </Link>
-              ) : (
-                <a
-                  href="/api/auth/github"
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-white px-6 text-[0.9375rem] font-semibold text-teal-900 shadow-sm transition-colors hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                >
-                  <GithubIcon className="size-4" />
-                  Entrar com GitHub
-                </a>
-              )}
-              <Link
-                to="/demo"
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-white/25 px-6 text-[0.9375rem] font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-              >
-                <Eye className="size-4" aria-hidden="true" />
-                Ver demonstração
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
+      <Hero user={user} loginAlert={loginAlert} onDismissAlert={dismissAlert} />
+      <StatsSection />
+      <FeaturesSection />
+      <HowItWorksSection />
+      <DemoSection />
+      <FaqSection />
+      <FinalCta user={user} />
     </PublicLayout>
   );
 }

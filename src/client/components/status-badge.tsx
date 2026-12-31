@@ -9,25 +9,24 @@ const STATUS_CONFIG = {
     label: "No ar",
     icon: CircleCheck,
     className:
-      "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-200",
+      "border-lime-300 bg-lime-50 text-lime-800 dark:border-primary/40 dark:bg-primary/10 dark:text-primary",
   },
   down: {
     label: "Fora do ar",
     icon: CircleX,
     className:
-      "border-red-200 bg-red-50 text-red-800 dark:border-red-900/70 dark:bg-red-950/60 dark:text-red-200",
+      "border-red-300 bg-red-50 text-red-800 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-300",
   },
   paused: {
     label: "Pausado",
     icon: CirclePause,
-    className:
-      "border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200",
+    className: "border-border bg-muted text-muted-foreground",
   },
   unknown: {
     label: "Aguardando",
     icon: CircleDot,
     className:
-      "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/70 dark:bg-amber-950/50 dark:text-amber-200",
+      "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-400/40 dark:bg-amber-400/10 dark:text-amber-300",
   },
 } as const satisfies Record<
   DisplayStatus,
@@ -47,7 +46,7 @@ export function StatusBadge({ status, className }: { status: DisplayStatus; clas
     <span
       data-status={status}
       className={cn(
-        "inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold whitespace-nowrap",
+        "font-mono inline-flex w-fit shrink-0 items-center gap-1.5 rounded-none border px-2 py-1 text-[0.6875rem] font-bold tracking-[0.1em] whitespace-nowrap uppercase",
         config.className,
         className,
       )}
