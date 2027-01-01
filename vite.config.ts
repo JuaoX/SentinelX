@@ -16,4 +16,9 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
   },
+  build: {
+    // Mantém os subsets de fonte como arquivos próprios: com a CSP estrita
+    // (`font-src 'self'`), fontes embutidas como data: seriam bloqueadas.
+    assetsInlineLimit: (filePath) => (/\.(?:woff2?|ttf|otf)$/iu.test(filePath) ? false : undefined),
+  },
 });
