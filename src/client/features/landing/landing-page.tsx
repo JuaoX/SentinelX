@@ -898,10 +898,10 @@ function DemoSection() {
                 </div>
                 <p className="mt-5">
                   <Link
-                    to="/status/demo-loja-online"
+                    to="/status/m7aadnk7zhvs"
                     className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex items-center gap-1.5 font-mono text-[0.6875rem] font-bold tracking-[0.12em] uppercase underline underline-offset-4 transition-colors focus-visible:ring-2 focus-visible:outline-none"
                   >
-                    Ver página pública de exemplo
+                    Ver página pública real
                     <ArrowUpRight className="size-3.5" aria-hidden="true" />
                   </Link>
                 </p>

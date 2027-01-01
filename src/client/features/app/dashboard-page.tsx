@@ -1,8 +1,10 @@
 import { Clock3, Eye, Gauge, Globe, Plus, Radar } from "lucide-react";
 import { Link } from "react-router";
+import { toast } from "sonner";
 
 import { ErrorState } from "@/client/components/error-state";
 import { CornerAccents, SectionLabel } from "@/client/components/frame";
+import { RefreshButton } from "@/client/components/refresh-button";
 import { StatusBadge } from "@/client/components/status-badge";
 import { Badge } from "@/client/components/ui/badge";
 import { Button } from "@/client/components/ui/button";
@@ -135,6 +137,13 @@ export function DashboardPage() {
   const { monitors, limits } = monitorsQuery.data;
   const atLimit = monitors.length >= limits.perUser;
 
+  async function handleRefresh() {
+    const result = await monitorsQuery.refetch();
+    if (!result.error) {
+      toast.success("Dados atualizados.");
+    }
+  }
+
   return (
     <div className="space-y-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -144,14 +153,18 @@ export function DashboardPage() {
             Seus monitores
           </h1>
           <p className="text-muted-foreground mt-2 text-sm leading-relaxed sm:text-base">
-            Acompanhe o status dos seus sites. As verificações acontecem a cada 5 minutos.
+            Acompanhe o status dos seus sites. As verificações acontecem a cada 5 minutos e a tela
+            atualiza sozinha.
           </p>
         </div>
         <div className="flex shrink-0 flex-col items-start gap-3 sm:items-end">
-          <Badge variant="outline" className="px-3 py-1.5">
-            <Gauge aria-hidden="true" />
-            {monitors.length} de {limits.perUser} monitores
-          </Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="outline" className="px-3 py-1.5">
+              <Gauge aria-hidden="true" />
+              {monitors.length} de {limits.perUser} monitores
+            </Badge>
+            <RefreshButton onRefresh={handleRefresh} />
+          </div>
           {atLimit ? (
             <>
               <Button type="button" disabled aria-describedby="monitor-limit-help">

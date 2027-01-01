@@ -2,6 +2,7 @@ import { Clock3, Globe, Info, RefreshCw } from "lucide-react";
 import { Link } from "react-router";
 
 import { SectionLabel } from "@/client/components/frame";
+import { RefreshButton } from "@/client/components/refresh-button";
 import { StatusBadge } from "@/client/components/status-badge";
 import { Alert, AlertDescription, AlertTitle } from "@/client/components/ui/alert";
 import { Badge } from "@/client/components/ui/badge";
@@ -28,6 +29,8 @@ export interface PublicStatusViewProps {
   };
   /** Relógio fixo para congelar durações e textos relativos nas páginas de exemplo. */
   now?: number;
+  /** Atualização manual para páginas reais; ausente na demonstração estática. */
+  onRefresh?: () => Promise<unknown> | unknown;
 }
 
 /**
@@ -36,10 +39,19 @@ export interface PublicStatusViewProps {
  * somente a projeção pública: nome, hostname, status, disponibilidade, gráfico
  * e incidentes. Nunca recebe URL completa, id interno, dono ou webhook.
  */
-export function PublicStatusView({ data, range, onRangeChange, demo, now }: PublicStatusViewProps) {
+export function PublicStatusView({
+  data,
+  range,
+  onRangeChange,
+  demo,
+  now,
+  onRefresh,
+}: PublicStatusViewProps) {
   const { monitor } = data;
   const status = displayStatus({ isPaused: monitor.isPaused, lastStatus: monitor.status });
   const series = data.series.range === range ? data.series : null;
+  const awaitingFirstCheck = monitor.lastCheckedAt === null && !monitor.isPaused;
+  const refreshNote = awaitingFirstCheck ? "Atualiza a cada 15 s" : "Atualiza a cada 60 s";
 
   return (
     <div className="space-y-8">
@@ -74,12 +86,15 @@ export function PublicStatusView({ data, range, onRangeChange, demo, now }: Publ
           <Button asChild variant="outline" size="sm" className="w-fit">
             <Link to={`/demo/monitors/${demo.monitorId}`}>Ver no painel de exemplo</Link>
           </Button>
-        ) : (
-          <p className="text-muted-foreground flex items-center gap-2 font-mono text-[0.625rem] tracking-wider uppercase">
-            <RefreshCw className="size-3.5 shrink-0" aria-hidden="true" />
-            Atualiza a cada 60 s
-          </p>
-        )}
+        ) : onRefresh ? (
+          <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
+            <RefreshButton onRefresh={onRefresh} />
+            <p className="text-muted-foreground flex items-center gap-1.5 font-mono text-[0.625rem] tracking-wider uppercase">
+              <RefreshCw className="size-3.5 shrink-0" aria-hidden="true" />
+              {refreshNote}
+            </p>
+          </div>
+        ) : null}
       </header>
 
       <p className="text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">

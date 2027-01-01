@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { meQueryKey } from "@/client/features/auth/queries";
 import { CSRF_HEADER_NAME } from "@/shared/constants";
-import type { MonitorListResponse } from "@/shared/types";
+import type { MonitorListItemDto, MonitorListResponse } from "@/shared/types";
 
 import {
   apiError,
@@ -163,6 +163,48 @@ describe("DashboardPage", () => {
     expect(within(fresh).getByText("Aguardando")).toBeInTheDocument();
     expect(within(fresh).getByText("Aguardando a primeira verificação")).toBeInTheDocument();
     expect(within(fresh).getByText("—")).toBeInTheDocument();
+  });
+
+  it("atualiza a lista pelo botão Atualizar sem recarregar a página", async () => {
+    const now = Date.now();
+    let response = populatedMonitors(now);
+    const fetchMock = mockApi({
+      "GET /api/auth/me": () => jsonResponse({ user: TEST_USER }),
+      "GET /api/monitors": () => jsonResponse(response),
+    });
+    const user = userEvent.setup();
+    renderApp(["/app"]);
+
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Site principal" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Fora do ar")).toBeInTheDocument();
+
+    response = {
+      ...response,
+      monitors: response.monitors.map((monitor): MonitorListItemDto => {
+        if (monitor.id !== "m2") {
+          return monitor;
+        }
+        return {
+          ...monitor,
+          lastStatus: "up",
+          availability24h: 0.98,
+          lastCheckedAt: now,
+        };
+      }),
+    };
+    await user.click(screen.getByRole("button", { name: "Atualizar" }));
+
+    const store = monitorCard("Loja");
+    await waitFor(() => {
+      expect(within(store).getByText("No ar")).toBeInTheDocument();
+    });
+    expect(within(store).getByText("98%")).toBeInTheDocument();
+    expect(await screen.findByText("Dados atualizados.")).toBeInTheDocument();
+    expect(
+      fetchMock.mock.calls.filter(([input]) => String(input).endsWith("/api/monitors")),
+    ).toHaveLength(2);
   });
 
   it("mostra estado vazio com CTA para criar o primeiro monitor", async () => {

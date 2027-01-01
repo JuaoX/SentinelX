@@ -24,6 +24,10 @@ test("landing mostra a proposta, os CTAs e navega para a demonstração", async 
   await expect(login).toBeVisible();
   await expect(login).toHaveAttribute("href", "/api/auth/github");
   await expect(page.getByRole("banner").getByRole("link", { name: "Abrir painel" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Ver página pública real/i })).toHaveAttribute(
+    "href",
+    "/status/m7aadnk7zhvs",
+  );
   await expectNoHorizontalOverflow(page);
 
   await page

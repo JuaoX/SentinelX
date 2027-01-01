@@ -34,6 +34,10 @@ describe("LandingPage", () => {
       "/demo",
     );
     expect(within(hero).queryByRole("link", { name: /Abrir painel/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Ver página pública real/i })).toHaveAttribute(
+      "href",
+      "/status/m7aadnk7zhvs",
+    );
   });
 
   it("troca o login por 'Abrir painel' quando já existe sessão", async () => {

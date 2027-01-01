@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-query";
 
 import { apiRequest } from "@/client/lib/api";
-import { LIVE_REFRESH_INTERVAL_MS } from "@/shared/constants";
+import { FIRST_CHECK_REFRESH_INTERVAL_MS, LIVE_REFRESH_INTERVAL_MS } from "@/shared/constants";
 import type { MonitorCreateInput, MonitorUpdateInput } from "@/shared/schemas/monitors";
 import {
   monitorDetailResponseSchema,
@@ -33,11 +33,21 @@ export function monitorIncidentsQueryKey(id: string) {
   return ["monitors", id, "incidents"] as const;
 }
 
+function refreshIntervalFor(
+  monitors: ReadonlyArray<{ isPaused: boolean; lastCheckedAt: number | null }>,
+): number {
+  return monitors.some((monitor) => !monitor.isPaused && monitor.lastCheckedAt === null)
+    ? FIRST_CHECK_REFRESH_INTERVAL_MS
+    : LIVE_REFRESH_INTERVAL_MS;
+}
+
 export function useMonitors() {
   return useQuery({
     queryKey: monitorsQueryKey,
     queryFn: ({ signal }) =>
       apiRequest("/api/monitors", { schema: monitorListResponseSchema, signal }),
+    refetchInterval: (query) =>
+      query.state.data ? refreshIntervalFor(query.state.data.monitors) : LIVE_REFRESH_INTERVAL_MS,
   });
 }
 
@@ -52,7 +62,8 @@ export function useMonitor(id: string, range: MonitorRange = "24h") {
     enabled: id.length > 0,
     // Mantém a tela montada ao trocar o período; o gráfico mostra carregamento até a série nova chegar.
     placeholderData: keepPreviousData,
-    refetchInterval: LIVE_REFRESH_INTERVAL_MS,
+    refetchInterval: (query) =>
+      query.state.data ? refreshIntervalFor([query.state.data.monitor]) : LIVE_REFRESH_INTERVAL_MS,
   });
 }
 

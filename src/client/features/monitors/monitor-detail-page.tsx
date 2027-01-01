@@ -10,13 +10,16 @@ import {
   Pause,
   Pencil,
   Play,
+  RefreshCw,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState, useEffect, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 
 import { ErrorState } from "@/client/components/error-state";
 import { CornerAccents, SectionLabel } from "@/client/components/frame";
+import { RefreshButton } from "@/client/components/refresh-button";
 import { StatusBadge } from "@/client/components/status-badge";
 import { Button } from "@/client/components/ui/button";
 import { SessionExpiredNotice } from "@/client/features/auth/session-expired-notice";
@@ -37,6 +40,7 @@ import {
   MonitorPageSkeleton,
 } from "@/client/features/monitors/monitor-states";
 import {
+  monitorIncidentsQueryKey,
   useDeleteMonitor,
   useMonitor,
   usePauseMonitor,
@@ -55,6 +59,7 @@ function timeIso(timestamp: number): string {
 export function MonitorDetailPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [range, setRange] = useState<MonitorRange>("24h");
   const detailQuery = useMonitor(id, range);
   const pauseMutation = usePauseMonitor();
@@ -150,6 +155,19 @@ export function MonitorDetailPage() {
     });
   }
 
+  async function handleRefresh() {
+    const [detailResult] = await Promise.all([
+      detailQuery.refetch(),
+      queryClient.refetchQueries({ queryKey: monitorIncidentsQueryKey(monitor.id) }),
+    ]);
+    if (!detailResult.error) {
+      toast.success("Dados atualizados.");
+    }
+  }
+
+  const awaitingFirstCheck = monitor.lastCheckedAt === null && !monitor.isPaused;
+  const refreshNote = awaitingFirstCheck ? "Atualiza a cada 15 s" : "Atualiza a cada 60 s";
+
   async function handleCopyPublicLink() {
     try {
       if (!navigator.clipboard?.writeText) {
@@ -207,6 +225,8 @@ export function MonitorDetailPage() {
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <RefreshButton onRefresh={handleRefresh} />
+
             <Button asChild variant="outline">
               <Link to={`/app/monitors/${monitor.id}/edit`}>
                 <Pencil aria-hidden="true" />
@@ -253,14 +273,20 @@ export function MonitorDetailPage() {
           className="bg-card/70 relative border p-5 sm:p-6"
         >
           <CornerAccents />
-          <div className="flex items-center gap-2">
-            <Clock3 className="text-primary size-4" aria-hidden="true" />
-            <h2
-              id="current-state-title"
-              className="text-muted-foreground font-mono text-[0.6875rem] font-bold tracking-[0.14em] uppercase"
-            >
-              Estado atual
-            </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Clock3 className="text-primary size-4" aria-hidden="true" />
+              <h2
+                id="current-state-title"
+                className="text-muted-foreground font-mono text-[0.6875rem] font-bold tracking-[0.14em] uppercase"
+              >
+                Estado atual
+              </h2>
+            </div>
+            <p className="text-muted-foreground flex items-center gap-1.5 font-mono text-[0.625rem] tracking-wider uppercase">
+              <RefreshCw className="size-3.5 shrink-0" aria-hidden="true" />
+              {refreshNote}
+            </p>
           </div>
 
           <dl className="mt-5 grid gap-x-6 gap-y-4 sm:grid-cols-2">

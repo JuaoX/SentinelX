@@ -167,6 +167,30 @@ describe("PublicStatusPage (/status/:slug)", () => {
     expect(within(table).getAllByRole("row")).toHaveLength(8);
   });
 
+  it("atualiza manualmente a página pública pelo botão Atualizar", async () => {
+    let current = makePublicStatus("24h", {
+      status: "unknown",
+      lastCheckedAt: null,
+      availability: { day: null, week: null, month: null },
+    });
+    const fetchMock = mockApi({
+      [`GET /api/public/status/${SLUG}`]: () => jsonResponse(current),
+    });
+    const user = userEvent.setup();
+    renderApp([`/status/${SLUG}`]);
+
+    expect(await screen.findByText("aguardando a primeira verificação")).toBeInTheDocument();
+    expect(screen.getByText("Atualiza a cada 15 s")).toBeInTheDocument();
+
+    current = makePublicStatus("24h", { status: "up", lastCheckedAt: Date.now() });
+    await user.click(screen.getByRole("button", { name: "Atualizar" }));
+
+    expect(await screen.findByText("No ar", { selector: "span[data-status='up']" })).toBeVisible();
+    expect(screen.getByText("Atualiza a cada 60 s")).toBeInTheDocument();
+    expect(await screen.findByText("Dados atualizados.")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("mostra carregando e depois os dados", async () => {
     let resolveResponse: (response: Response) => void = () => {};
     const pending = new Promise<Response>((resolve) => {
@@ -291,6 +315,7 @@ describe("DemoPublicStatusPage (/status/demo-*)", () => {
       "/demo/monitors/loja-online",
     );
     expect(screen.getByText("Em aberto")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Atualizar" })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "7 dias" }));
     expect(

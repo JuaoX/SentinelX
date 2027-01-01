@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { apiRequest } from "@/client/lib/api";
-import { LIVE_REFRESH_INTERVAL_MS } from "@/shared/constants";
+import { FIRST_CHECK_REFRESH_INTERVAL_MS, LIVE_REFRESH_INTERVAL_MS } from "@/shared/constants";
 import { publicStatusResponseSchema } from "@/shared/schemas/monitors";
 import type { MonitorRange } from "@/shared/types";
 
@@ -24,6 +24,11 @@ export function usePublicStatus(slug: string, range: MonitorRange) {
       }),
     enabled: slug.length > 0,
     placeholderData: keepPreviousData,
-    refetchInterval: LIVE_REFRESH_INTERVAL_MS,
+    refetchInterval: (query) => {
+      const monitor = query.state.data?.monitor;
+      return monitor && !monitor.isPaused && monitor.lastCheckedAt === null
+        ? FIRST_CHECK_REFRESH_INTERVAL_MS
+        : LIVE_REFRESH_INTERVAL_MS;
+    },
   });
 }

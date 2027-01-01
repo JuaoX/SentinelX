@@ -1,6 +1,7 @@
 import { ArrowLeft, SearchX } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
+import { toast } from "sonner";
 
 import { ErrorState } from "@/client/components/error-state";
 import { CornerAccents, SectionLabel } from "@/client/components/frame";
@@ -164,10 +165,22 @@ function RealPublicStatusContent({ slug }: { slug: string }) {
     );
   }
 
+  async function handleRefresh() {
+    const result = await statusQuery.refetch();
+    if (!result.error) {
+      toast.success("Dados atualizados.");
+    }
+  }
+
   return (
     <PublicPageFrame>
       <div className="mx-auto max-w-5xl">
-        <PublicStatusView data={statusQuery.data} range={range} onRangeChange={setRange} />
+        <PublicStatusView
+          data={statusQuery.data}
+          range={range}
+          onRangeChange={setRange}
+          onRefresh={handleRefresh}
+        />
       </div>
     </PublicPageFrame>
   );

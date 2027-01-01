@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -289,6 +289,110 @@ describe("MonitorDetailPage", () => {
     expect(screen.getByText("Tempo limite esgotado")).toBeInTheDocument();
     expect(screen.getByText("12 min")).toBeInTheDocument();
     expect(screen.queryByText(/TokenSecreto/)).not.toBeInTheDocument();
+  });
+
+  it("atualiza os dados manualmente pelo botão Atualizar e mostra o estado ocupado", async () => {
+    const before = makeMonitor({
+      lastStatus: "unknown",
+      lastHttpStatus: null,
+      lastResponseTimeMs: null,
+      lastCheckedAt: null,
+      availability: { day: null, week: null, month: null },
+    });
+    const after = makeMonitor({
+      lastStatus: "up",
+      lastHttpStatus: 200,
+      lastResponseTimeMs: 245,
+    });
+    let detailCalls = 0;
+    let incidentCalls = 0;
+    let resolveSecond: (response: Response) => void = () => {};
+    mockApi({
+      "GET /api/auth/me": () => jsonResponse({ user: TEST_USER }),
+      "GET /api/monitors/m1": () => {
+        detailCalls += 1;
+        if (detailCalls === 1) {
+          return jsonResponse(detailResponse(before));
+        }
+        return new Promise<Response>((resolve) => {
+          resolveSecond = resolve;
+        });
+      },
+      "GET /api/monitors/m1/incidents": () => {
+        incidentCalls += 1;
+        return jsonResponse(emptyIncidents());
+      },
+    });
+    const user = userEvent.setup();
+    renderApp(["/app/monitors/m1"]);
+
+    expect(await screen.findByText("Aguardando a primeira verificação")).toBeInTheDocument();
+    expect(screen.getByText("Atualiza a cada 15 s")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Atualizar" }));
+    const busyButton = screen.getByRole("button", { name: "Atualizando…" });
+    expect(busyButton).toBeDisabled();
+    expect(busyButton).toHaveAttribute("aria-busy", "true");
+
+    await act(async () => {
+      resolveSecond(jsonResponse(detailResponse(after)));
+    });
+
+    expect(await screen.findByText("HTTP 200")).toBeInTheDocument();
+    expect(screen.getByText("245 ms")).toBeInTheDocument();
+    expect(screen.queryByText("Aguardando a primeira verificação")).not.toBeInTheDocument();
+    expect(screen.getByText("Atualiza a cada 60 s")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Atualizar" })).toBeEnabled();
+    expect(detailCalls).toBe(2);
+    expect(incidentCalls).toBe(2);
+    expect(await screen.findByText("Dados atualizados.")).toBeInTheDocument();
+  });
+
+  it("atualiza os dados automaticamente sem recarregar a página", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      let current = makeMonitor({
+        lastStatus: "unknown",
+        lastHttpStatus: null,
+        lastResponseTimeMs: null,
+        lastCheckedAt: null,
+        availability: { day: null, week: null, month: null },
+      });
+      mockApi({
+        "GET /api/auth/me": () => jsonResponse({ user: TEST_USER }),
+        "GET /api/monitors/m1": () => jsonResponse(detailResponse(current)),
+        "GET /api/monitors/m1/incidents": () => jsonResponse(emptyIncidents()),
+      });
+      renderApp(["/app/monitors/m1"]);
+
+      expect(await screen.findByText("Aguardando a primeira verificação")).toBeInTheDocument();
+
+      // Enquanto aguarda a primeira verificação, a atualização automática é a cada 15 s.
+      current = makeMonitor({
+        lastStatus: "up",
+        lastHttpStatus: 200,
+        lastResponseTimeMs: 245,
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15_000);
+      });
+      expect(await screen.findByText("HTTP 200")).toBeInTheDocument();
+
+      // Depois da primeira verificação, passa a atualizar a cada 60 s.
+      current = makeMonitor({
+        lastStatus: "down",
+        lastHttpStatus: 503,
+        lastResponseTimeMs: 2400,
+        lastErrorCode: "http_status",
+        consecutiveFailures: 1,
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+      expect(await screen.findByText("HTTP 503")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("mostra o gráfico de tempo de resposta com resumo, seletor de período e tabela alternativa", async () => {

@@ -12,14 +12,14 @@ registra cada queda, abre um incidente depois de duas falhas seguidas e avisa no
 quando o site cai e quando volta. Tudo em português, feito para caber no plano gratuito da
 Cloudflare.
 
-> **Status:** MVP concluído (Fases 1 a 3) e publicado em
+> **Status:** MVP concluído (Fases 1 a 4) e publicado em
 > <https://sentinelx.juaox.workers.dev>. Já funcionam o login com GitHub, a gestão de
 > monitores, a verificação agendada por cron, os incidentes com alertas no Discord, o
 > gráfico de tempo de resposta com atualização automática e as páginas públicas
-> `/status/:slug`. A página pública de exemplo está em
-> <https://sentinelx.juaox.workers.dev/status/demo-loja-online>; para linkar uma página
-> real com monitores de sites externos, falta cadastrar os primeiros sites pelo painel em
-> produção. Veja o [plano aprovado](docs/plano-fase-1.md) e o
+> `/status/:slug`. A página pública real do monitor CorrigePlus está em
+> <https://sentinelx.juaox.workers.dev/status/m7aadnk7zhvs>; a versão com dados fictícios
+> da demonstração fica em <https://sentinelx.juaox.workers.dev/status/demo-loja-online>.
+> Veja o [plano aprovado](docs/plano-fase-1.md) e o
 > [guia de configuração](docs/guia-configuracao.md).
 
 ## Capturas
@@ -33,7 +33,8 @@ Cloudflare.
 | ![Painel de exemplo com três monitores](docs/capturas/demo-desktop.png) | ![Demonstração em tela de 360 px](docs/capturas/demo-mobile.png) |
 
 As capturas são do build de produção servido localmente (`pnpm preview`) em 01/01/2027. A
-página pública usa dados fictícios da demonstração (`/status/demo-loja-online`).
+página pública da captura usa dados fictícios da demonstração (`/status/demo-loja-online`);
+a página pública real fica em `/status/m7aadnk7zhvs`.
 
 ## O problema
 
@@ -53,26 +54,29 @@ cartão de crédito. O SentinelX parte do essencial:
 ## O que já funciona
 
 - Landing pública com proposta, recursos, como funciona, perguntas frequentes, chamadas
-  para login, demonstração e link para a página pública de exemplo.
+  para login, demonstração e link para a página pública real.
 - Demonstração estática em `/demo` e `/demo/monitors/:demoId`: três monitores de exemplo
   (no ar, fora do ar com incidente aberto e pausado) com detalhe, disponibilidade, gráfico
   e incidentes, somente leitura, identificada como exemplo e **sem chamar a API**.
 - Login real com GitHub (OAuth com `state` + PKCE S256), sessão em cookie `HttpOnly` e
   `Secure`, CSRF em duas camadas e logout.
 - Painel `/app` protegido no servidor e no cliente, com shell, menu de tema
-  (claro/escuro/sistema), estados de carregamento/erro/vazio e gestão completa de
-  monitores: criação, detalhe, edição de nome/URL/webhook, pausa, retomada e exclusão.
+  (claro/escuro/sistema), estados de carregamento/erro/vazio, botão **Atualizar** e
+  atualização automática dos dados, além da gestão completa de monitores: criação,
+  detalhe, edição de nome/URL/webhook, pausa, retomada e exclusão.
 - Página do monitor com disponibilidade de 24 h, 7 dias e 30 dias, estado atual,
   incidentes abertos e histórico, gráfico de tempo de resposta (48 blocos de 30 min em
   24 h; médias diárias em 7 e 30 dias) com resumo textual, tabela alternativa, seletor de
-  período acessível pelo teclado e atualização automática a cada 60 s.
+  período acessível pelo teclado e atualização automática a cada 60 s (a cada 15 s
+  enquanto o monitor aguarda a primeira verificação), sem precisar recarregar a página.
+  O botão **Atualizar** consulta os dados na hora.
 - Incidentes e alertas no Discord: a regra pura abre o incidente na 2ª falha seguida e
   fecha no primeiro sucesso; as notificações entram em uma fila (outbox) no mesmo lote
   atômico da verificação e são entregues pelo próprio cron, com retentativas.
-- Página pública `/status/:slug` com disponibilidade, gráfico por período, incidentes e
-  último horário de verificação, em página somente leitura, sem expor id interno, URL
-  completa, dono ou webhook. Slugs `demo-*` são reservados; `/status/demo-*` mostra a
-  versão estática com os dados da demonstração.
+- Página pública `/status/:slug` com disponibilidade, gráfico por período, incidentes,
+  último horário de verificação, atualização automática e botão **Atualizar**, em página
+  somente leitura, sem expor id interno, URL completa, dono ou webhook. Slugs `demo-*` são
+  reservados; `/status/demo-*` mostra a versão estática com os dados da demonstração.
 - Banco D1 com Drizzle e migrações (usuários, sessões, monitores, verificações, resumos
   diários, incidentes, notificações e rate limits), incluindo triggers que aplicam os
   limites de 5 por usuário e 30 monitores ativos no total.
@@ -202,9 +206,10 @@ docs/                  # plano aprovado, guia de configuração e capturas
 - **Pausa:** monitor pausado aparece sempre como “Pausado”; nenhuma verificação é feita e o
   tempo de pausa não conta na disponibilidade.
 - **Gráfico e atualização:** 24 h em 48 blocos de 30 min; 7 e 30 dias com médias diárias.
-  O painel e a página pública atualizam a cada 60 s mantendo os dados anteriores
-  (`keepPreviousData`) enquanto a próxima consulta carrega, e respeitam
-  `prefers-reduced-motion`.
+  O painel, o detalhe do monitor e a página pública atualizam sozinhos a cada 60 s (a cada
+  15 s enquanto o monitor aguarda a primeira verificação), mantendo os dados anteriores
+  (`keepPreviousData`) enquanto a próxima consulta carrega, e têm botão **Atualizar** para
+  consultar na hora. As animações respeitam `prefers-reduced-motion`.
 - **Página pública:** consulta por slug de 12 caracteres sem sessão, com cache HTTP
   `public, max-age=60` apenas em respostas 200 e rate limit de 120 req/min por IP (hash
   SHA-256). A projeção expõe nome, hostname (sem caminho/query), status, disponibilidade,
@@ -334,9 +339,10 @@ Resultados da última execução local em 01/01/2027 (Node 26.14, Windows):
   outbox e entrega no Discord (retry/backoff/`Retry-After`), página pública (projeção,
   404, slugs reservados, cache e rate limit), limpeza/retenção e planos de consulta
   (`EXPLAIN QUERY PLAN`).
-- **Cliente:** 63 testes em 8 arquivos — cliente HTTP, landing, demo estática e detalhe de
+- **Cliente:** 67 testes em 8 arquivos — cliente HTTP, landing, demo estática e detalhe de
   exemplo, página pública, tema, rota protegida/painel/logout/sessão expirada, 404 e
-  fluxos de monitores (incluindo gráfico e seletor de período).
+  fluxos de monitores (incluindo gráfico, seletor de período, atualização automática e
+  botão Atualizar).
 - **Ponta a ponta:** 40 testes — 18 de smoke (9 cenários × desktop 1280 px e mobile
   360 px) cobrindo landing, demo sem chamadas à API, detalhe de exemplo, página pública
   real e de exemplo, 404, rotas protegidas e persistência de tema; e 22 de acessibilidade
@@ -375,9 +381,8 @@ manual com `pnpm deploy`. O passo a passo completo está no
 - **Fase 3 — funcionalidades (concluída):** gestão de monitores, verificação agendada,
   incidentes e alertas no Discord, gráfico e atualização automática do painel e páginas
   públicas `/status/:slug`.
-- **Fase 4 — fechamento (em andamento):** testes de acessibilidade com axe e correções de
-  semântica concluídos, documentação e capturas atualizadas; falta cadastrar monitores
-  reais em produção para linkar a página pública real na landing e no README.
+- **Fase 4 — fechamento (concluída):** revisão de segurança, testes de acessibilidade com
+  axe, documentação, capturas e link para a página pública real na landing e no README.
 
 ## Contribuição, segurança e licença
 
