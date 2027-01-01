@@ -20,7 +20,7 @@
     "test": "pnpm test:workers && pnpm test:client",
     "test:workers": "vitest run --config vitest.config.ts",
     "test:client": "vitest run --config vitest.client.config.ts",
-    "test:e2e": "pnpm build && playwright test",
+    "test:e2e": "wrangler d1 migrations apply sentinelx-db --local --persist-to .cloudflare/state --force && pnpm build && playwright test",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply sentinelx-db --local --persist-to .cloudflare/state",
     "db:migrate:remote": "wrangler d1 migrations apply sentinelx-db --remote",

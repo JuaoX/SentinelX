@@ -5,6 +5,7 @@ import { securityHeaders, withDatabase } from "./middleware/security";
 import { authRoutes } from "./routes/auth";
 import { healthRoutes } from "./routes/health";
 import { monitorRoutes } from "./routes/monitors";
+import { publicRoutes } from "./routes/public";
 import type { AppEnv } from "./types";
 
 export function createApp(): Hono<AppEnv> {
@@ -15,6 +16,7 @@ export function createApp(): Hono<AppEnv> {
   app.route("/api", healthRoutes);
   app.route("/api", authRoutes);
   app.route("/api", monitorRoutes);
+  app.route("/api", publicRoutes);
 
   app.notFound((c) => c.json(createErrorBody("not_found", "Recurso não encontrado."), 404));
 

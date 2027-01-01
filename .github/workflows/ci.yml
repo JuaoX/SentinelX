@@ -55,6 +55,9 @@ jobs:
       - name: Validar configuração de deploy (dry-run, sem credenciais)
         run: pnpm exec cf deploy --prebuilt --dry-run
 
+      - name: Aplicar migrações no D1 local
+        run: pnpm db:migrate:local
+
       - name: Testes de ponta a ponta (desktop e 360 px)
         run: pnpm exec playwright test
 

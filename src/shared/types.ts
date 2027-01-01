@@ -12,6 +12,8 @@ import type {
   MonitorSeriesDto,
   MonitorSeriesPointDto,
   MonitorStatus,
+  PublicMonitorDto,
+  PublicStatusResponse,
 } from "./schemas/monitors";
 
 export type { MeResponse, MonitorListItemDto, MonitorListResponse, MonitorStatus };
@@ -25,6 +27,8 @@ export type {
   MonitorRange,
   MonitorSeriesDto,
   MonitorSeriesPointDto,
+  PublicMonitorDto,
+  PublicStatusResponse,
 };
 export type { ErrorCode } from "./errors";
 export type { UserDto } from "./schemas/auth";

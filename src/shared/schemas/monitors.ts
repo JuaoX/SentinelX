@@ -165,3 +165,25 @@ export const monitorIncidentsResponseSchema = z.object({
   incidents: z.array(incidentSchema),
 });
 export type MonitorIncidentsResponse = z.infer<typeof monitorIncidentsResponseSchema>;
+
+/**
+ * Projeção pública de um monitor: apenas o que pode aparecer em `/status/:slug`.
+ * Nunca inclui id interno, URL completa (com caminho/query), dono ou webhook.
+ */
+export const publicMonitorSchema = z.object({
+  name: z.string().min(1),
+  hostname: z.string().min(1),
+  status: monitorStatusSchema,
+  isPaused: z.boolean(),
+  lastCheckedAt: z.number().int().nullable(),
+  availability: monitorAvailabilitySchema,
+  openIncident: incidentSchema.nullable(),
+});
+export type PublicMonitorDto = z.infer<typeof publicMonitorSchema>;
+
+export const publicStatusResponseSchema = z.object({
+  monitor: publicMonitorSchema,
+  series: monitorSeriesSchema,
+  incidents: z.array(incidentSchema),
+});
+export type PublicStatusResponse = z.infer<typeof publicStatusResponseSchema>;

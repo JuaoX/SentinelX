@@ -62,6 +62,87 @@ test("demonstração é estática, somente leitura e não chama a API", async ({
   expect(apiRequests).toEqual([]);
 });
 
+test("página pública de exemplo é estática, interativa e não chama a API", async ({ page }) => {
+  const apiRequests: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith("/api/")) {
+      apiRequests.push(pathname);
+    }
+  });
+
+  await page.goto("/status/demo-loja-online");
+
+  await expect(page.getByRole("heading", { level: 1, name: "Loja online" })).toBeVisible();
+  await expect(page.getByText("Dados de exemplo — somente leitura")).toBeVisible();
+  await expect(page.locator("span[data-status='down']")).toContainText("Fora do ar");
+  await expect(page.getByText("Incidente aberto há 18 min")).toBeVisible();
+  await expect(page.getByText("96,4%")).toBeVisible();
+  await expect(page.getByRole("figure")).toBeVisible();
+
+  await page.getByRole("button", { name: "7 dias" }).click();
+  await expect(page.getByText(/Tempo médio de resposta nos últimos 7 dias/)).toBeVisible();
+  await page.getByRole("button", { name: "Ver dados em tabela" }).click();
+  await expect(
+    page.getByRole("table", { name: /Tempo médio de resposta por período/ }),
+  ).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  expect(apiRequests).toEqual([]);
+});
+
+test("detalhe de exemplo é somente leitura e aponta para a página pública de exemplo", async ({
+  page,
+}) => {
+  const apiRequests: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith("/api/")) {
+      apiRequests.push(pathname);
+    }
+  });
+
+  await page.goto("/demo/monitors/loja-online");
+
+  await expect(page.getByRole("heading", { level: 1, name: "Loja online" })).toBeVisible();
+  await expect(page.getByText("Dados de exemplo — somente leitura")).toBeVisible();
+  await expect(page.getByText("Incidente aberto há 18 min")).toBeVisible();
+  await expect(page.locator("span[data-status='down']")).toContainText("Fora do ar");
+  await expect(page.locator("form")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: /adicionar|editar|excluir|pausar|retomar|criar/i }),
+  ).toHaveCount(0);
+  await expectNoHorizontalOverflow(page);
+  expect(apiRequests).toEqual([]);
+
+  await page.getByRole("link", { name: "Abrir página pública de exemplo" }).click();
+  await expect(page).toHaveURL(/\/status\/demo-loja-online$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Loja online" })).toBeVisible();
+});
+
+test("status público desconhecido consulta a API pública e mostra 404 amigável", async ({
+  page,
+}) => {
+  const apiRequests: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith("/api/")) {
+      apiRequests.push(pathname);
+    }
+  });
+
+  await page.goto("/status/slug-que-nao-existe");
+
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Status não encontrado" }),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Voltar para o início" })).toHaveAttribute(
+    "href",
+    "/",
+  );
+  await expectNoHorizontalOverflow(page);
+  expect(apiRequests).toEqual(["/api/public/status/slug-que-nao-existe"]);
+});
+
 test("rota desconhecida mostra a página 404 com volta para o início", async ({ page }) => {
   await page.goto("/endereco-que-nao-existe");
 

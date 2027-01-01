@@ -1,4 +1,5 @@
 import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { createFetchMock, renderApp } from "./test-utils";
@@ -56,6 +57,12 @@ describe("DemoPage", () => {
     expect(within(upCard).getByText("Instabilidade momentânea")).toBeInTheDocument();
     expect(within(upCard).getByText("Resolvido")).toBeInTheDocument();
     expect(within(upCard).queryByText("Fora do ar")).not.toBeInTheDocument();
+    expect(
+      within(upCard).getByRole("link", { name: "Ver detalhes de Site institucional" }),
+    ).toHaveAttribute("href", "/demo/monitors/site-institucional");
+    expect(
+      within(upCard).getByRole("link", { name: "Página pública de Site institucional" }),
+    ).toHaveAttribute("href", "/status/demo-site-institucional");
 
     const downCard = monitorCard("Loja online");
     expect(
@@ -100,6 +107,83 @@ describe("DemoPage", () => {
         name: /adicionar|editar|excluir|pausar|retomar|criar|novo monitor|salvar/i,
       }),
     ).toHaveLength(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("DemoMonitorDetailPage (/demo/monitors/:demoId)", () => {
+  it("mostra o detalhe de exemplo com gráfico, disponibilidade, incidentes e link público sem chamar a API", async () => {
+    const fetchMock = createFetchMock(() => {
+      throw new Error("A demonstração não pode chamar a API");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    renderApp(["/demo/monitors/loja-online"]);
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Loja online" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Dados de exemplo — somente leitura")).toBeInTheDocument();
+    expect(screen.getByText("Fora do ar", { selector: "span[data-status='down']" })).toBeVisible();
+    expect(screen.getByText("Incidente aberto há 18 min")).toBeInTheDocument();
+    expect(screen.getByText("96,4%")).toBeInTheDocument();
+    expect(screen.getByText("Em aberto")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Abrir página pública de exemplo" })).toHaveAttribute(
+      "href",
+      "/status/demo-loja-online",
+    );
+    expect(screen.getByRole("link", { name: "Voltar para a demonstração" })).toHaveAttribute(
+      "href",
+      "/demo",
+    );
+    expect(screen.getByRole("figure")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Ver dados em tabela" }));
+    expect(screen.getByRole("table")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "30 dias" }));
+    expect(
+      await screen.findByText(/Tempo médio de resposta nos últimos 30 dias/),
+    ).toBeInTheDocument();
+
+    expect(document.querySelectorAll("form")).toHaveLength(0);
+    expect(screen.queryAllByRole("textbox")).toHaveLength(0);
+    expect(
+      screen.queryAllByRole("button", {
+        name: /adicionar|editar|excluir|pausar|retomar|criar|novo monitor|salvar/i,
+      }),
+    ).toHaveLength(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("mostra o monitor pausado de exemplo com aviso e sem controles de escrita", () => {
+    const fetchMock = createFetchMock(() => {
+      throw new Error("A demonstração não pode chamar a API");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderApp(["/demo/monitors/blog"]);
+
+    expect(screen.getByRole("heading", { level: 1, name: "Blog" })).toBeInTheDocument();
+    expect(screen.getByText("Pausado", { selector: "span[data-status='paused']" })).toBeVisible();
+    expect(screen.getByText("Monitor pausado")).toBeInTheDocument();
+    expect(screen.queryByText(/Incidente aberto há/)).not.toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("mostra não encontrado para monitor de demonstração inexistente", () => {
+    const fetchMock = createFetchMock(() => {
+      throw new Error("A demonstração não pode chamar a API");
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderApp(["/demo/monitors/nao-existe"]);
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Monitor de exemplo não encontrado" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Voltar para a demonstração" })).toHaveAttribute(
+      "href",
+      "/demo",
+    );
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

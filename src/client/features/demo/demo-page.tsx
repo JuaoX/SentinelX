@@ -121,6 +121,19 @@ function DemoMonitorCard({ monitor }: { monitor: DemoMonitor }) {
 
       <DemoIncidentList monitor={monitor} />
 
+      <div className="mt-5 flex flex-wrap gap-2">
+        <Button asChild size="sm" variant="outline" className="flex-1">
+          <Link to={`/demo/monitors/${monitor.id}`} aria-label={`Ver detalhes de ${monitor.name}`}>
+            Ver detalhes
+          </Link>
+        </Button>
+        <Button asChild size="sm" variant="outline" className="flex-1">
+          <Link to={`/status/${monitor.slug}`} aria-label={`Página pública de ${monitor.name}`}>
+            Página pública
+          </Link>
+        </Button>
+      </div>
+
       <p className="text-muted-foreground mt-auto flex items-center gap-1.5 pt-5 font-mono text-[0.625rem] tracking-wider uppercase">
         <Clock3 className="size-3.5 shrink-0" aria-hidden="true" />
         Última verificação de exemplo: {monitor.lastCheckLabel}
