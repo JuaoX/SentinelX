@@ -40,6 +40,9 @@ export const USER_WRITE_RATE_LIMIT_WINDOW_MS = 60 * 1000;
 export const PUBLIC_STATUS_RATE_LIMIT = 120;
 export const PUBLIC_STATUS_RATE_LIMIT_WINDOW_MS = 60 * 1000;
 
+/** Intervalo de atualização automática do painel e da página pública. */
+export const LIVE_REFRESH_INTERVAL_MS = 60 * 1000;
+
 /** Tamanho e alfabeto do slug público gerado na criação do monitor. */
 export const MONITOR_SLUG_LENGTH = 12;
 

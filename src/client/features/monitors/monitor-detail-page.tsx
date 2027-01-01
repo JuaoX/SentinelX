@@ -2,7 +2,6 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Check,
-  CirclePause,
   Clock3,
   Copy,
   ExternalLink,
@@ -11,7 +10,6 @@ import {
   Pause,
   Pencil,
   Play,
-  TriangleAlert,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -20,7 +18,6 @@ import { toast } from "sonner";
 import { ErrorState } from "@/client/components/error-state";
 import { CornerAccents, SectionLabel } from "@/client/components/frame";
 import { StatusBadge } from "@/client/components/status-badge";
-import { Alert, AlertDescription, AlertTitle } from "@/client/components/ui/alert";
 import { Button } from "@/client/components/ui/button";
 import { SessionExpiredNotice } from "@/client/features/auth/session-expired-notice";
 import {
@@ -31,7 +28,6 @@ import { AvailabilityCards } from "@/client/features/monitors/availability-cards
 import { DeleteMonitorDialog } from "@/client/features/monitors/delete-monitor-dialog";
 import {
   describeCheckError,
-  describeIncidentCause,
   displayStatus,
   publicStatusPath,
 } from "@/client/features/monitors/display";
@@ -46,13 +42,11 @@ import {
   usePauseMonitor,
   useResumeMonitor,
 } from "@/client/features/monitors/queries";
+import { ResponseTimeChart } from "@/client/features/monitors/response-time-chart";
+import { OpenIncidentAlert, PausedMonitorAlert } from "@/client/features/monitors/status-alerts";
 import { ApiRequestError } from "@/client/lib/api";
-import {
-  formatDateTime,
-  formatIncidentDuration,
-  formatRelativeTime,
-  formatResponseTime,
-} from "@/client/lib/format";
+import { formatDateTime, formatRelativeTime, formatResponseTime } from "@/client/lib/format";
+import type { MonitorRange } from "@/shared/types";
 
 function timeIso(timestamp: number): string {
   return new Date(timestamp).toISOString();
@@ -61,7 +55,8 @@ function timeIso(timestamp: number): string {
 export function MonitorDetailPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
-  const detailQuery = useMonitor(id);
+  const [range, setRange] = useState<MonitorRange>("24h");
+  const detailQuery = useMonitor(id, range);
   const pauseMutation = usePauseMonitor();
   const resumeMutation = useResumeMonitor();
   const deleteMutation = useDeleteMonitor();
@@ -248,36 +243,9 @@ export function MonitorDetailPage() {
         </div>
       </div>
 
-      {monitor.isPaused ? (
-        <Alert variant="warning">
-          <CirclePause aria-hidden="true" />
-          <AlertTitle>Monitor pausado</AlertTitle>
-          <AlertDescription>
-            Nenhuma verificação está sendo feita agora. O tempo de pausa não conta na
-            disponibilidade, e um incidente aberto só fecha na primeira verificação bem-sucedida
-            depois de retomar.
-          </AlertDescription>
-        </Alert>
-      ) : null}
+      {monitor.isPaused ? <PausedMonitorAlert /> : null}
 
-      {monitor.openIncident ? (
-        <Alert variant="destructive">
-          <TriangleAlert aria-hidden="true" />
-          <AlertTitle>
-            Incidente aberto há {formatIncidentDuration(monitor.openIncident.startedAt, null)}
-          </AlertTitle>
-          <AlertDescription>
-            <p>
-              Sem resposta saudável desde{" "}
-              <time dateTime={timeIso(monitor.openIncident.startedAt)}>
-                {formatDateTime(monitor.openIncident.startedAt)}
-              </time>{" "}
-              · Causa: {describeIncidentCause(monitor.openIncident)}. O incidente fecha na primeira
-              verificação bem-sucedida.
-            </p>
-          </AlertDescription>
-        </Alert>
-      ) : null}
+      {monitor.openIncident ? <OpenIncidentAlert incident={monitor.openIncident} /> : null}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section
@@ -435,6 +403,12 @@ export function MonitorDetailPage() {
       </div>
 
       <AvailabilityCards availability={monitor.availability} />
+
+      <ResponseTimeChart
+        series={detailQuery.data.series.range === range ? detailQuery.data.series : null}
+        range={range}
+        onRangeChange={setRange}
+      />
 
       <MonitorIncidentsSection monitorId={monitor.id} />
     </div>

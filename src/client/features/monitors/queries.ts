@@ -1,6 +1,13 @@
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 
 import { apiRequest } from "@/client/lib/api";
+import { LIVE_REFRESH_INTERVAL_MS } from "@/shared/constants";
 import type { MonitorCreateInput, MonitorUpdateInput } from "@/shared/schemas/monitors";
 import {
   monitorDetailResponseSchema,
@@ -43,6 +50,9 @@ export function useMonitor(id: string, range: MonitorRange = "24h") {
         signal,
       }),
     enabled: id.length > 0,
+    // Mantém a tela montada ao trocar o período; o gráfico mostra carregamento até a série nova chegar.
+    placeholderData: keepPreviousData,
+    refetchInterval: LIVE_REFRESH_INTERVAL_MS,
   });
 }
 
@@ -55,6 +65,7 @@ export function useMonitorIncidents(id: string) {
         signal,
       }),
     enabled: id.length > 0,
+    refetchInterval: LIVE_REFRESH_INTERVAL_MS,
   });
 }
 

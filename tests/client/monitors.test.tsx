@@ -291,6 +291,81 @@ describe("MonitorDetailPage", () => {
     expect(screen.queryByText(/TokenSecreto/)).not.toBeInTheDocument();
   });
 
+  it("mostra o gráfico de tempo de resposta com resumo, seletor de período e tabela alternativa", async () => {
+    const monitor = makeMonitor();
+    const requestedRanges: string[] = [];
+    const responseForRange = (range: string): MonitorDetailResponse => {
+      if (range === "7d") {
+        return {
+          monitor,
+          series: {
+            range: "7d",
+            points: Array.from({ length: 7 }, (_, index) => ({
+              at: Date.now() - (6 - index) * 86_400_000,
+              avgResponseTimeMs: index === 6 ? 250 : null,
+            })),
+          },
+        };
+      }
+      if (range === "30d") {
+        return {
+          monitor,
+          series: {
+            range: "30d",
+            points: Array.from({ length: 30 }, (_, index) => ({
+              at: Date.now() - (29 - index) * 86_400_000,
+              avgResponseTimeMs: null,
+            })),
+          },
+        };
+      }
+      return detailResponse(monitor);
+    };
+    mockApi({
+      "GET /api/auth/me": () => jsonResponse({ user: TEST_USER }),
+      "GET /api/monitors/m1": (request) => {
+        const range = new URL(request.url).searchParams.get("range") ?? "24h";
+        requestedRanges.push(range);
+        return jsonResponse(responseForRange(range));
+      },
+      "GET /api/monitors/m1/incidents": () => jsonResponse(emptyIncidents()),
+    });
+    const user = userEvent.setup();
+    renderApp(["/app/monitors/m1"]);
+
+    await screen.findByRole("heading", { level: 1, name: "Site principal" });
+    const figure = screen.getByRole("figure");
+    expect(
+      within(figure).getByText(
+        "Tempo médio de resposta nas últimas 24 h: 182 ms — média de 1 de 2 blocos de 30 minutos com medição.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "24 h" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Ver dados em tabela" }));
+    const table = screen.getByRole("table");
+    expect(within(table).getByRole("columnheader", { name: "Horário" })).toBeInTheDocument();
+    expect(within(table).getByText("Sem medição")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Ocultar tabela" }));
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "7 dias" }));
+    expect(
+      await screen.findByText(
+        "Tempo médio de resposta nos últimos 7 dias: 250 ms — média de 1 de 7 dias com medição.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "7 dias" })).toHaveAttribute("aria-pressed", "true");
+    expect(requestedRanges).toEqual(["24h", "7d"]);
+
+    await user.click(screen.getByRole("button", { name: "30 dias" }));
+    expect(
+      await screen.findByText("Sem medições de tempo de resposta nos últimos 30 dias."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Sem dados para exibir neste período.")).toBeInTheDocument();
+  });
+
   it("mostra estado vazio do histórico e ausência de incidentes", async () => {
     const monitor = makeMonitor({
       lastStatus: "unknown",
