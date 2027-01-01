@@ -798,30 +798,32 @@ function HowItWorksSection() {
 
         <ol className="mt-14 grid gap-4 md:grid-cols-3">
           {STEPS.map((step, index) => (
-            <Reveal key={step.number} delay={index * 0.1} className="h-full">
-              <li className="group border-border bg-card/70 relative flex h-full flex-col border p-6 sm:p-8">
-                <CornerAccents />
-                <div className="flex items-start justify-between gap-4">
-                  <span
-                    className="font-heading text-primary text-5xl leading-none font-medium tracking-tighter tabular-nums sm:text-6xl"
-                    aria-hidden="true"
-                  >
-                    {step.number.padStart(2, "0")}
-                  </span>
-                  <span className="text-muted-foreground font-mono text-[0.625rem] font-bold tracking-[0.18em] uppercase">
-                    Passo {step.number}
-                  </span>
+            <li key={step.number} className="h-full">
+              <Reveal delay={index * 0.1} className="h-full">
+                <div className="group border-border bg-card/70 relative flex h-full flex-col border p-6 sm:p-8">
+                  <CornerAccents />
+                  <div className="flex items-start justify-between gap-4">
+                    <span
+                      className="font-heading text-primary text-5xl leading-none font-medium tracking-tighter tabular-nums sm:text-6xl"
+                      aria-hidden="true"
+                    >
+                      {step.number.padStart(2, "0")}
+                    </span>
+                    <span className="text-muted-foreground font-mono text-[0.625rem] font-bold tracking-[0.18em] uppercase">
+                      Passo {step.number}
+                    </span>
+                  </div>
+                  <div className="bg-border mt-6 h-px w-full" />
+                  <h3 className="mt-6 text-xl font-semibold tracking-tight">
+                    <span className="sr-only">Passo {step.number}: </span>
+                    {step.title}
+                  </h3>
+                  <p className="text-muted-foreground mt-2.5 text-sm leading-relaxed">
+                    {step.description}
+                  </p>
                 </div>
-                <div className="bg-border mt-6 h-px w-full" />
-                <h3 className="mt-6 text-xl font-semibold tracking-tight">
-                  <span className="sr-only">Passo {step.number}: </span>
-                  {step.title}
-                </h3>
-                <p className="text-muted-foreground mt-2.5 text-sm leading-relaxed">
-                  {step.description}
-                </p>
-              </li>
-            </Reveal>
+              </Reveal>
+            </li>
           ))}
         </ol>
 
@@ -894,6 +896,15 @@ function DemoSection() {
                     </Link>
                   </Button>
                 </div>
+                <p className="mt-5">
+                  <Link
+                    to="/status/demo-loja-online"
+                    className="text-muted-foreground hover:text-foreground focus-visible:ring-ring inline-flex items-center gap-1.5 font-mono text-[0.6875rem] font-bold tracking-[0.12em] uppercase underline underline-offset-4 transition-colors focus-visible:ring-2 focus-visible:outline-none"
+                  >
+                    Ver página pública de exemplo
+                    <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                  </Link>
+                </p>
               </div>
 
               <div

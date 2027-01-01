@@ -35,12 +35,14 @@ export function AvailabilityCards({ availability }: { availability: MonitorAvail
               <dt className="text-muted-foreground font-mono text-[0.625rem] tracking-wider uppercase">
                 {period.label}
               </dt>
-              <dd className="font-heading mt-2 text-3xl font-medium tracking-tight tabular-nums">
-                {formatRatio(value)}
+              <dd className="mt-2">
+                <span className="font-heading block text-3xl font-medium tracking-tight tabular-nums">
+                  {formatRatio(value)}
+                </span>
+                <span className="text-muted-foreground mt-2 block text-xs leading-relaxed">
+                  {value === null ? "Sem verificações no período." : "Verificações registradas."}
+                </span>
               </dd>
-              <p className="text-muted-foreground mt-2 text-xs leading-relaxed">
-                {value === null ? "Sem verificações no período." : "Verificações registradas."}
-              </p>
             </div>
           );
         })}

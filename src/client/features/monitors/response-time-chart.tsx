@@ -205,7 +205,11 @@ export function ResponseTimeChart({
                 height="100%"
                 initialDimension={{ width: 640, height: 240 }}
               >
-                <AreaChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                <AreaChart
+                  data={chartData}
+                  margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+                  accessibilityLayer={false}
+                >
                   <defs>
                     <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
                       <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.35} />
