@@ -1,4 +1,4 @@
-import { bindings, defineConfig } from "cf/config";
+import { bindings, defineConfig, triggers } from "cf/config";
 
 /**
  * Configuração do Worker lida pelo plugin do Vite e pelo CLI `cf`.
@@ -17,6 +17,7 @@ export default defineConfig({
       notFoundHandling: "single-page-application",
       runWorkerFirst: ["/api/*"],
     },
+    triggers: [triggers.scheduled({ schedule: "* * * * *" })],
     env: {
       DB: bindings.d1({
         name: "sentinelx-db",

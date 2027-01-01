@@ -40,7 +40,7 @@ describe("validação pura de URL monitorada", () => {
     ["http://[::1]", /endereço IP/],
     ["http://2130706433", /endereço IP/],
     ["http://0x7f.0.0.1", /endereço IP/],
-    ["https://intranet", /pelo menos um ponto/],
+    ["https://intranet", /locais/],
     ["https://exa_mple.com", /caracteres inválidos/],
   ])("rejeita %j com mensagem adequada", (input, expected) => {
     const result = validateMonitorUrl(input);

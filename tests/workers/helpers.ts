@@ -132,27 +132,41 @@ export async function createAuthUser(
 
 let monitorCounter = 0;
 
+export interface InsertMonitorOptions {
+  paused?: boolean;
+  url?: string;
+  nextCheckAt?: number | null;
+  consecutiveFailures?: number;
+  firstFailureAt?: number | null;
+  now?: number;
+}
+
 export async function insertMonitor(
   db: D1Database,
   userId: string,
-  options: { paused?: boolean } = {},
+  options: InsertMonitorOptions = {},
 ): Promise<string> {
   monitorCounter += 1;
   const id = crypto.randomUUID();
-  const now = Date.now();
+  const now = options.now ?? Date.now();
   await db
     .prepare(
-      `INSERT INTO monitors (id, user_id, name, url, slug, is_paused, paused_at, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO monitors
+         (id, user_id, name, url, slug, is_paused, paused_at, next_check_at,
+          consecutive_failures, first_failure_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
       id,
       userId,
       `Monitor ${monitorCounter}`,
-      `https://example-${monitorCounter}.com`,
+      options.url ?? `https://example-${monitorCounter}.com`,
       `slug-${monitorCounter}-${crypto.randomUUID().slice(0, 8)}`,
       options.paused ? 1 : 0,
       options.paused ? now : null,
+      options.nextCheckAt ?? null,
+      options.consecutiveFailures ?? 0,
+      options.firstFailureAt ?? null,
       now,
       now,
     )

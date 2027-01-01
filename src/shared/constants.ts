@@ -7,6 +7,9 @@ export const CHECK_INTERVAL_MS = 5 * 60 * 1000;
 export const CHECK_TIMEOUT_MS = 10_000;
 export const MAX_REDIRECTS = 3;
 export const MONITOR_BATCH_SIZE = 6;
+/** No minuto da limpeza horária o lote cai para 5, liberando subrequisições ao D1. */
+export const MAINTENANCE_MONITOR_BATCH_SIZE = 5;
+export const MAINTENANCE_MINUTE = 0;
 
 /** Sessão e OAuth. */
 export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
