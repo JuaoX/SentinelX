@@ -1,4 +1,4 @@
-# Guia de configuração — SentinelX (Fase 2)
+# Guia de configuração — SentinelX
 
 Este guia mostra, passo a passo, como configurar o SentinelX no seu computador e publicar
 o primeiro deploy na Cloudflare. **Nunca cole segredos (Client Secret, chave de
@@ -225,15 +225,14 @@ Depois de salvar os secrets, teste em uma janela anônima:
 
 ### 4.1. Configurar a identidade do Git e criar o primeiro commit
 
-O Git desta máquina está sem `user.name`/`user.email` globais. Configure **apenas neste
-repositório** (use o e-mail associado à sua conta GitHub para os commits contarem no
-perfil):
+Se ainda não houver `user.name`/`user.email` configurados, defina-os (use o e-mail
+associado à sua conta GitHub para os commits contarem no perfil):
 
 ```powershell
 git config user.name "Seu Nome"
 git config user.email "seu-email-do-github@users.noreply.github.com"
 git add .
-git commit -m "chore: estrutura inicial do SentinelX (Fase 2)"
+git commit -m "chore: initial SentinelX setup"
 ```
 
 Antes de comitar, confirme que `.dev.vars`, `.cloudflare/`, `.wrangler/`, `node_modules/`
@@ -247,7 +246,7 @@ configurações continuam formatados pelo Prettier.)
 2. Conecte e envie:
 
 ```powershell
-git remote add origin https://github.com/<seu-usuario>/sentinelx.git
+git remote add origin https://github.com/<seu-usuario>/SentinelX.git
 git branch -M main
 git push -u origin main
 ```
@@ -274,7 +273,7 @@ No repositório: **Settings → Secrets and variables → Actions → New reposi
 | `CLOUDFLARE_ACCOUNT_ID` | ID da conta (visível na URL do dashboard ou em `wrangler whoami`)    |
 
 Nenhum segredo da aplicação (GitHub OAuth, chave de webhook) vai para o GitHub Actions:
-eles ficam apenas nos secrets do Worker, configurados no passo 3.6.
+eles ficam apenas nos secrets do Worker, configurados no passo 3.7.
 
 ### 4.5. O que o workflow faz
 

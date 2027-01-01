@@ -2,8 +2,8 @@
 
 ## Versões suportadas
 
-O SentinelX está em desenvolvimento (Fase 2). Apenas a branch `main` recebe
-correções de segurança; ainda não há uma versão estável publicada.
+O SentinelX está em desenvolvimento (Fase 3). Apenas a branch `main` recebe
+correções de segurança; ainda não há uma versão estável 1.0 publicada.
 
 ## Como relatar uma vulnerabilidade
 
