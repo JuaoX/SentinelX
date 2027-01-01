@@ -31,8 +31,11 @@ pnpm exec playwright test
 ```
 
 `pnpm check` executa formatação, lint, tipos, testes do Worker e do cliente e
-build. O Playwright cobre a landing, a demonstração, a página 404, as rotas
-protegidas (`/app` e monitores) e o tema em 1280 px e 360 px.
+build. O Playwright (`pnpm test:e2e`, que também aplica as migrações no D1
+local) cobre a landing, a demonstração, o detalhe de exemplo, as páginas
+públicas real e de exemplo, a página 404, as rotas protegidas (`/app` e
+monitores), o tema e checagens de acessibilidade com axe (WCAG 2.2 AA) em
+desktop (1280 px) e mobile (360 px), nos temas claro e escuro.
 
 ## Padrão de commits
 

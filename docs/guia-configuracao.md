@@ -88,6 +88,8 @@ Abra <http://localhost:5173>. Verifique:
 
 - `/` mostra a landing.
 - `/demo` mostra o painel de exemplo (estático, sem chamar a API).
+- `/status/demo-loja-online` mostra a página pública de exemplo; `/status/:slug`
+  consulta a API pública para monitores reais cadastrados.
 - `/api/health` responde `{"status":"ok","service":"sentinelx"}`.
 - **Entrar com GitHub** conclui o login e leva para `/app`.
 - Em `/app`, o menu do usuário (canto superior direito) permite trocar o tema e **Sair**.
@@ -286,7 +288,8 @@ O arquivo `.github/workflows/ci.yml` roda em todo `push` e `pull_request`:
 5. `pnpm test` (testes do Worker com D1 real em Miniflare + testes do cliente em jsdom)
 6. `pnpm build`
 7. `pnpm exec cf deploy --prebuilt --dry-run` (valida a configuração de deploy sem enviar nada)
-8. `pnpm exec playwright test` (smoke tests em desktop e 360 px com o Chrome do runner)
+8. `pnpm db:migrate:local` (aplica as migrações no D1 local usado pelos testes de ponta a ponta)
+9. `pnpm exec playwright test` (smoke tests e axe em desktop e 360 px com o Chrome do runner)
 
 Apenas em `push` para `main`, depois de tudo verde, o job `deploy` roda:
 
@@ -314,4 +317,5 @@ dois comandos acima.
 | `pnpm deploy` falha dizendo que o banco não existe | `database_id` ainda é o fictício ou divergente entre os dois arquivos | Repita o passo 3.2 |
 | Testes do Worker falham ao iniciar | Porta/workerd preso ou dependências desatualizadas | `pnpm install --frozen-lockfile` e rode `pnpm test:workers` isoladamente |
 | `playwright` não acha o navegador | Chrome não instalado no caminho padrão | Instale o Google Chrome ou rode `pnpm exec playwright install chromium` e remova `channel: "chrome"` de `playwright.config.ts` |
+| Página pública retorna 500 no preview local | D1 local sem as migrações | Rode `pnpm db:migrate:local` ou use `pnpm test:e2e`, que já migra antes do Playwright |
 | Login funciona local, mas não em produção | `APP_ORIGIN` com barra no final ou apontando para localhost | Use a URL pública exata, sem `/` no final |

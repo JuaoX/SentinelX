@@ -12,23 +12,28 @@ registra cada queda, abre um incidente depois de duas falhas seguidas e avisa no
 quando o site cai e quando volta. Tudo em português, feito para caber no plano gratuito da
 Cloudflare.
 
-> **Status:** Fase 3 em andamento, publicada em <https://sentinelx.juaox.workers.dev>.
-> Já funcionam o login com GitHub, o cadastro e a gestão de monitores, a página de detalhe
-> com disponibilidade e histórico de incidentes, além da verificação agendada por cron
-> (SSRF, timeout, redirecionamentos, retenção de 7/30 dias). Os próximos itens da Fase 3
-> são as regras de incidente com alertas no Discord, o gráfico de tempo de resposta no
-> painel e a página pública `/status/:slug`. Veja o
-> [plano aprovado](docs/plano-fase-1.md) e o [guia de configuração](docs/guia-configuracao.md).
+> **Status:** MVP concluído (Fases 1 a 3) e publicado em
+> <https://sentinelx.juaox.workers.dev>. Já funcionam o login com GitHub, a gestão de
+> monitores, a verificação agendada por cron, os incidentes com alertas no Discord, o
+> gráfico de tempo de resposta com atualização automática e as páginas públicas
+> `/status/:slug`. A página pública de exemplo está em
+> <https://sentinelx.juaox.workers.dev/status/demo-loja-online>; para linkar uma página
+> real com monitores de sites externos, falta cadastrar os primeiros sites pelo painel em
+> produção. Veja o [plano aprovado](docs/plano-fase-1.md) e o
+> [guia de configuração](docs/guia-configuracao.md).
 
 ## Capturas
 
-| Landing (desktop)                                          | Demonstração (desktop)                                                  |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------- |
-| ![Landing do SentinelX](docs/capturas/landing-desktop.png) | ![Painel de exemplo com três monitores](docs/capturas/demo-desktop.png) |
+| Landing (desktop)                                          | Página pública de exemplo (desktop)                                                                             |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| ![Landing do SentinelX](docs/capturas/landing-desktop.png) | ![Página pública de exemplo com disponibilidade, gráfico e incidentes](docs/capturas/public-status-desktop.png) |
 
-![Demonstração em tela de 360 px](docs/capturas/demo-mobile.png)
+| Demonstração (desktop)                                                  | Demonstração (mobile, 360 px)                                    |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| ![Painel de exemplo com três monitores](docs/capturas/demo-desktop.png) | ![Demonstração em tela de 360 px](docs/capturas/demo-mobile.png) |
 
-As capturas são do build de produção servido localmente (`pnpm preview`) em 31/12/2026.
+As capturas são do build de produção servido localmente (`pnpm preview`) em 01/01/2027. A
+página pública usa dados fictícios da demonstração (`/status/demo-loja-online`).
 
 ## O problema
 
@@ -40,63 +45,76 @@ cartão de crédito. O SentinelX parte do essencial:
 - verificação a cada 5 minutos, com timeout e redirecionamentos limitados;
 - incidentes sem alarme falso (só abre depois de 2 falhas seguidas);
 - alertas no Discord na queda e na recuperação;
-- disponibilidade de 24 h, 7 dias e 30 dias, gráfico de tempo de resposta e linha do tempo;
+- disponibilidade de 24 h, 7 dias e 30 dias, gráfico de tempo de resposta e histórico de
+  incidentes;
 - página pública de status para compartilhar com clientes e equipe;
 - custo zero: um Worker, um banco D1 e um único cron por minuto.
 
 ## O que já funciona
 
-- Landing pública com proposta, recursos, como funciona, perguntas frequentes e chamadas
-  para login e demonstração.
-- Demonstração estática em `/demo`: três monitores de exemplo (no ar, fora do ar com
-  incidente aberto e pausado), somente leitura, identificada como exemplo e **sem chamar a
-  API**.
+- Landing pública com proposta, recursos, como funciona, perguntas frequentes, chamadas
+  para login, demonstração e link para a página pública de exemplo.
+- Demonstração estática em `/demo` e `/demo/monitors/:demoId`: três monitores de exemplo
+  (no ar, fora do ar com incidente aberto e pausado) com detalhe, disponibilidade, gráfico
+  e incidentes, somente leitura, identificada como exemplo e **sem chamar a API**.
 - Login real com GitHub (OAuth com `state` + PKCE S256), sessão em cookie `HttpOnly` e
   `Secure`, CSRF em duas camadas e logout.
 - Painel `/app` protegido no servidor e no cliente, com shell, menu de tema
   (claro/escuro/sistema), estados de carregamento/erro/vazio e gestão completa de
   monitores: criação, detalhe, edição de nome/URL/webhook, pausa, retomada e exclusão.
-  Cada monitor tem página própria com disponibilidade de 24 h, 7 dias e 30 dias,
-  estado atual e histórico de incidentes.
+- Página do monitor com disponibilidade de 24 h, 7 dias e 30 dias, estado atual,
+  incidentes abertos e histórico, gráfico de tempo de resposta (48 blocos de 30 min em
+  24 h; médias diárias em 7 e 30 dias) com resumo textual, tabela alternativa, seletor de
+  período acessível pelo teclado e atualização automática a cada 60 s.
+- Incidentes e alertas no Discord: a regra pura abre o incidente na 2ª falha seguida e
+  fecha no primeiro sucesso; as notificações entram em uma fila (outbox) no mesmo lote
+  atômico da verificação e são entregues pelo próprio cron, com retentativas.
+- Página pública `/status/:slug` com disponibilidade, gráfico por período, incidentes e
+  último horário de verificação, em página somente leitura, sem expor id interno, URL
+  completa, dono ou webhook. Slugs `demo-*` são reservados; `/status/demo-*` mostra a
+  versão estática com os dados da demonstração.
 - Banco D1 com Drizzle e migrações (usuários, sessões, monitores, verificações, resumos
   diários, incidentes, notificações e rate limits), incluindo triggers que aplicam os
   limites de 5 por usuário e 30 monitores ativos no total.
 - Verificação agendada por um único Cron Trigger `* * * * *`: busca até 6 monitores
   vencidos por minuto (5 no minuto de manutenção), faz `GET` anônimo com timeout total de
-  10 s e até 3 redirecionamentos revalidados, grava verificações, estado e resumos diários
-  em lote atômico e limpa dados expirados uma vez por hora. Monitores pausados, excluídos
-  ou editados durante o `fetch` não recebem o resultado antigo.
+  10 s e até 3 redirecionamentos revalidados, grava verificações, estado, resumos diários,
+  incidentes e notificações em lote atômico, entrega até 3 alertas pendentes por minuto e
+  limpa dados expirados uma vez por hora. Monitores pausados, excluídos ou editados
+  durante o `fetch` não recebem o resultado antigo.
 - Validação anti-SSRF compartilhada entre cliente e servidor: somente `http`/`https` nas
   portas padrão, sem credenciais, sem IP literal (incluindo IPv4 mapeado em IPv6, NAT64 e
   6to4) e com bloqueio de hosts locais, internos e de metadados de nuvem.
 - Webhook do Discord validado (apenas o domínio oficial, sem query string), criptografado
-  com AES-256-GCM no D1 e nunca devolvido pela API (somente `hasWebhook`).
+  com AES-256-GCM no D1 e nunca devolvido pela API (somente `hasWebhook`). Na edição, a
+  URL atual nunca é exibida e o usuário escolhe manter, substituir ou remover o webhook.
 - Página 404, layout responsivo a partir de 360 px, cabeçalhos de segurança (CSP, HSTS,
   `nosniff`, `frame-ancestors`), `no-store` na API e textos de status com ícone + texto
   (nunca só cor).
-- Testes automatizados: Worker com D1 real em Miniflare, cliente em jsdom e smoke tests
+- Acessibilidade verificada com `@axe-core/playwright` (WCAG 2.2 AA) em landing,
+  demonstração, detalhe de exemplo, página pública de exemplo e 404, nos temas claro e
+  escuro, em desktop e 360 px, incluindo navegação pelo teclado no gráfico.
+- Testes automatizados: Worker com D1 real em Miniflare, cliente em jsdom e Playwright
   ponta a ponta em desktop e 360 px.
 - CI no GitHub Actions (formatação, lint, tipos, testes, build, dry-run do deploy e e2e) e
-  deploy automático em `main` após tudo verde.
+  deploy automático em `main` após tudo verde quando os secrets da Cloudflare existirem.
 
-**Ainda não existe (Fase 3 e 4):** regras de incidente aplicadas pelo cron, fila e entrega
-de alertas no Discord, gráfico de tempo de resposta e atualização automática do painel,
-página pública `/status/:slug`, e a revisão final de segurança e acessibilidade (WCAG 2.2
-AA). O histórico de incidentes já aparece na página do monitor, mas ainda sem incidentes
-reais até o pipeline de alertas entrar.
+**Fora do escopo desta fase:** pagamentos, app móvel, SMS, e-mail, equipes, várias regiões
+e login por e-mail. A demonstração é estática de propósito e não representa dados reais.
 
 ## Stack
 
 - **Cliente:** React 19, Vite 8, TypeScript strict, Tailwind CSS v4, shadcn/ui via
-  `radix-ui`, React Router 8, TanStack Query 5, React Hook Form, Zod, Recharts,
+  `radix-ui`, React Router 8, TanStack Query 5, React Hook Form, Zod, Recharts, Motion,
   `lucide-react`, `sonner`.
 - **Servidor:** Cloudflare Workers + assets estáticos (plugin oficial do Vite), Hono,
   D1 + Drizzle ORM, Cron Trigger por minuto.
 - **Qualidade:** Vitest + integração Workers (`@cloudflare/vitest-plugin`), Testing
-  Library, Playwright, ESLint flat config, Prettier.
+  Library, Playwright, `@axe-core/playwright`, ESLint flat config, Prettier.
 - **Ferramentas:** pnpm 12, Wrangler (D1) e CLI `cf` (deploy do Worker), GitHub Actions.
 
-As versões estão travadas no `pnpm-lock.yaml`.
+As versões estão travadas no `pnpm-lock.yaml`, incluindo overrides de segurança para
+dependências transitivas vulneráveis (`ws` e `esbuild`).
 
 ## Arquitetura
 
@@ -105,50 +123,61 @@ flowchart LR
   U[Navegador] -->|HTML, JS, CSS| A["Worker sentinelx<br/>(Cloudflare Workers)"]
   A -->|/api/*| H[Hono]
   A -->|demais rotas| S[Assets estáticos<br/>SPA + _headers]
-  H --> M[Middlewares<br/>DB, segurança, auth, CSRF]
+  H --> M[Middlewares<br/>DB, segurança, auth, CSRF, rate limit]
   M --> R[Rotas /api]
-  R --> SV[Serviços<br/>auth, sessão, rate limit, monitores, checks]
+  R --> SV[Serviços<br/>auth, monitores, disponibilidade, público]
   SV --> D[(D1 / Drizzle)]
   R -.->|OAuth| G[GitHub]
   C[Cron Trigger 1/min] --> CR[Cron<br/>lotes + limpeza]
-  CR --> D
-  CR -.->|GET anônimo| SITES[Sites monitorados]
-  SV -.->|alertas criptografados<br/>próximo item| W[Webhook do Discord]
+  CR --> CH[Checagem HTTP<br/>SSRF + timeout]
+  CH -.->|GET anônimo| SITES[Sites monitorados]
+  CR --> IN[Regras de incidente + outbox]
+  CR --> AL[Entrega de alertas<br/>retentativas]
+  IN --> D
+  AL --> D
+  AL -.->|POST webhook| W[Discord]
 ```
 
 - O Worker atende primeiro apenas `/api/*`; o resto é servido pelos assets com fallback de
-  SPA (`/demo`, `/app` e rotas desconhecidas caem no `index.html`).
+  SPA (`/demo`, `/status/:slug`, `/app` e rotas desconhecidas caem no `index.html`).
 - Rotas HTTP não contêm regra de negócio: validação e autorização ficam em middlewares e
   serviços no servidor. O Cron Trigger chama `runScheduled`, que executa o lote de
-  verificações e a limpeza horária.
+  verificações, as regras de incidente/outbox, a entrega de alertas e a limpeza horária.
 - O cliente nunca decide se alguém está autenticado: `ProtectedRoute` sempre pergunta
-  `GET /api/auth/me`, que valida o cookie de sessão contra o hash guardado no D1.
+  `GET /api/auth/me`, que valida o cookie de sessão contra o hash guardado no D1. A página
+  pública e a demonstração usam um layout estático que nunca chama `/api/auth/me`.
 
 ### Estrutura de pastas
 
 ```text
 src/
   client/
-    components/        # UI (button, card, alert...), layout público, tema, status
-    features/          # landing, demo, auth, app (shell + dashboard), monitors, not-found
+    components/        # UI (button, card, alert...), layout público, tema, status, motion
+    features/          # landing, demo, auth, app, monitors, public-status, not-found
     lib/               # api, query client, tema, formatação
-    router.tsx         # rotas: /, /demo, /app (protegida), *
+    router.tsx         # rotas: /, /demo(/monitors/:demoId), /status/:slug, /app, *
   server/
-    routes/            # health, auth, monitors (sem regra de negócio)
+    routes/            # health, auth, monitors, public (sem regra de negócio)
     middleware/        # banco por requisição, cabeçalhos, auth, CSRF, rate limit
-    services/          # auth, rate limit, monitores, checks (executor/persistência), limpeza
+    services/
+      auth/            # OAuth, sessão, cookies
+      check/           # executor HTTP e persistência de verificações
+      incidents/       # regra pura de incidente
+      alerts/          # outbox, mensagem Discord, retry/backoff, entrega
+      monitors/        # CRUD, disponibilidade, série, slugs, projeção pública
+      maintenance/     # limpeza e retenção
     cron/              # handler do Cron Trigger por minuto
     db/                # schema Drizzle e cliente
-    lib/               # crypto, erros, http
+    lib/               # crypto, erros, http, fetch
   shared/
     schemas/           # contratos Zod e DTOs usados nos dois lados
     validation/        # validação pura de URL/SSRF e webhook do Discord
-    constants.ts       # limites, intervalos e retenção
+    constants.ts       # limites, intervalos, retenção e fila de alertas
 migrations/            # SQL gerado pelo Drizzle + triggers de limites
 tests/
-  workers/             # testes de integração do Worker com D1 em Miniflare
-  client/              # testes de componentes e utilitários em jsdom
-  e2e/                 # smoke tests Playwright (desktop e 360 px)
+  workers/             # integração do Worker com D1 real em Miniflare
+  client/              # componentes e utilitários em jsdom
+  e2e/                 # smoke Playwright + axe (desktop e 360 px)
 docs/                  # plano aprovado, guia de configuração e capturas
 ```
 
@@ -157,16 +186,33 @@ docs/                  # plano aprovado, guia de configuração e capturas
 - **“No ar”** é resposta HTTP final entre 200 e 299 em até 10 segundos, seguindo no máximo
   3 redirecionamentos; qualquer outro resultado (4xx/5xx, timeout, erro de rede) é falha.
 - **Incidentes:** abrem após 2 falhas seguidas e fecham na primeira verificação
-  bem-sucedida. As regras ficam em funções puras testadas e entram no pipeline de
-  verificação no próximo item da Fase 3.
+  bem-sucedida. O incidente começa na primeira falha (`started_at`) e é aberto na segunda
+  (`opened_at`); a regra é uma função pura testada (`evaluateIncidentRule`) e não depende
+  de relógio nem de banco. Monitores pausados não geram verificações e não abrem nem
+  fecham incidentes; ao retomar, um incidente aberto só fecha com um sucesso.
+- **Alertas no Discord:** cada incidente aberto ou fechado gera uma notificação na outbox
+  dentro do mesmo batch atômico da verificação. A cada minuto o cron tenta entregar até 3
+  notificações pendentes vencidas, com `?wait=true`, `allowed_mentions: { parse: [] }` e
+  sem seguir redirecionamentos. Até 5 tentativas com backoff de 1, 5, 15 e 60 min; `429`
+  respeita `Retry-After`; `401/403/404` e demais 3xx/4xx são definitivos; 5xx, erro de
+  rede e timeout são retentáveis; webhook ausente ou indecifrável vira `failed` sem
+  requisição.
 - **Limites:** até 5 monitores por usuário e 30 monitores ativos no total, garantidos por
   triggers no D1 além da validação no servidor, com mensagem clara para o usuário.
 - **Pausa:** monitor pausado aparece sempre como “Pausado”; nenhuma verificação é feita e o
-  tempo de pausa não conta na disponibilidade. Ao retomar, um incidente aberto só fecha
-  com um sucesso.
-- **Demo estática:** `/demo` é um cenário congelado em 30/12/2026, sem controles de escrita
-  e sem requisições à API. A página pública real `/status/:slug` (que monitora sites
-  externos) vem na Fase 3.
+  tempo de pausa não conta na disponibilidade.
+- **Gráfico e atualização:** 24 h em 48 blocos de 30 min; 7 e 30 dias com médias diárias.
+  O painel e a página pública atualizam a cada 60 s mantendo os dados anteriores
+  (`keepPreviousData`) enquanto a próxima consulta carrega, e respeitam
+  `prefers-reduced-motion`.
+- **Página pública:** consulta por slug de 12 caracteres sem sessão, com cache HTTP
+  `public, max-age=60` apenas em respostas 200 e rate limit de 120 req/min por IP (hash
+  SHA-256). A projeção expõe nome, hostname (sem caminho/query), status, disponibilidade,
+  série do período e até 20 incidentes. Slugs `demo-*` são reservados e respondem 404,
+  mesmo que existam no banco.
+- **Demonstração estática:** `/demo`, `/demo/monitors/:demoId` e `/status/demo-*` são um
+  cenário congelado em 30/12/2026, 11h32 (horário de Brasília), sem controles de escrita e
+  sem nenhuma requisição à API.
 - **Custo zero:** um único cron `* * * * *` busca monitores vencidos e processa em lotes
   de até 6 por minuto (5 no minuto da limpeza horária); verificações detalhadas ficam 7
   dias, resumos diários 30 dias, e sessões/rate limits expirados são removidos na mesma
@@ -189,11 +235,13 @@ Já implementado e testado:
 - cookies de sessão e CSRF com atributos restritivos e `__Host-`; nenhuma sessão em
   `localStorage`;
 - autorização no servidor em toda rota autenticada, com 404 para recurso de outro dono;
+- rotas de demonstração sem escrita e página pública somente leitura, sem dados internos;
 - CSRF por `Origin` + double-submit em toda escrita;
 - `state` + PKCE no OAuth, com comparação em tempo constante e descarte do token do
   GitHub;
-- rate limit atômico no D1: início/callback do OAuth e logout por IP (hash) e escritas
-  autenticadas em 60/min por usuário;
+- rate limit atômico no D1: início/callback do OAuth e logout por IP (hash), escritas
+  autenticadas em 60/min por usuário (429 com `Retry-After`) e página pública em 120/min
+  por IP;
 - validação de respostas com Zod nos dois lados do fio; corpo JSON limitado a 16 KB;
 - CSP restritiva (sem script inline), HSTS, `X-Content-Type-Options`,
   `X-Frame-Options: DENY`, `Referrer-Policy` e `Permissions-Policy`;
@@ -207,8 +255,8 @@ Já implementado e testado:
   defesa em profundidade;
 - **Webhooks do Discord:** apenas `https://discord.com/api/webhooks/<id>/<token>`, sem
   query string, âncora ou redirecionamentos, criptografados com AES-256-GCM no D1 e nunca
-  devolvidos pela API (somente `hasWebhook`). A fila de entrega com retentativas entra
-  junto com os alertas.
+  devolvidos pela API (somente `hasWebhook`). A entrega usa `POST` sem seguir
+  redirecionamentos, com timeout de 10 s e retentativas limitadas.
 
 **O que o anti-SSRF não cobre** (limitações documentadas de propósito):
 
@@ -225,13 +273,13 @@ Já implementado e testado:
 
 - **Capacidade:** com lotes de 6 por minuto, o limite confortável é 30 monitores ativos
   (por isso o próprio produto limita a 30 globais). Acima disso, as verificações atrasam
-  em vez de se perder; o consumo das cotas diárias do D1 será medido no fechamento da
-  Fase 3.
+  em vez de se perder.
 - **Retenção:** verificações detalhadas por 7 dias, resumos diários por 30 dias, e
   sessões/rate limits expirados removidos na limpeza horária, para caber nas cotas de
   leitura/escrita e armazenamento do D1 gratuito.
 - **Escopo:** sem pagamentos, app móvel, SMS, e-mail, equipes ou várias regiões.
-- **Demonstração:** `/demo` é estática de propósito e não representa dados reais.
+- **Demonstração:** `/demo` e `/status/demo-*` são estáticas de propósito e não
+  representam dados reais.
 
 ## Como rodar
 
@@ -249,6 +297,14 @@ pnpm dev
 Abra <http://localhost:5173>. Sem `.dev.vars`, a landing, a demo e `/api/health` funcionam,
 mas o login não conclui.
 
+Para rodar os testes de ponta a ponta localmente, aplique as migrações no banco local
+usado pelo `pnpm preview` antes (`pnpm test:e2e` já faz isso automaticamente):
+
+```powershell
+pnpm db:migrate:local
+pnpm test:e2e
+```
+
 ### Scripts
 
 | Comando                                       | O que faz                                                              |
@@ -261,7 +317,7 @@ mas o login não conclui.
 | `pnpm format` / `format:check`                | Prettier (escreve / confere)                                           |
 | `pnpm test`                                   | Testes do Worker (Vitest + Miniflare/D1) e do cliente (jsdom)          |
 | `pnpm test:workers` / `test:client`           | Roda só uma das suítes                                                 |
-| `pnpm test:e2e`                               | Build + Playwright (desktop e 360 px, usa o Chrome instalado)          |
+| `pnpm test:e2e`                               | Migra o D1 local + build + Playwright (desktop e 360 px, Chrome)       |
 | `pnpm db:generate`                            | Gera nova migração SQL a partir do schema Drizzle                      |
 | `pnpm db:migrate:local` / `db:migrate:remote` | Aplica migrações no D1 local / remoto                                  |
 | `pnpm deploy`                                 | Build + `cf deploy --prebuilt` do Worker e assets                      |
@@ -271,19 +327,23 @@ mas o login não conclui.
 
 Resultados da última execução local em 01/01/2027 (Node 26.14, Windows):
 
-- **Worker:** 190 testes em 10 arquivos — saúde, schema/triggers e cascatas, OAuth/sessão/
+- **Worker:** 222 testes em 13 arquivos — saúde, schema/triggers e cascatas, OAuth/sessão/
   CSRF/logout, rate limit, criptografia, CRUD e autorização de monitores, validação de
   URL/SSRF e classificação de IPs, executor HTTP (redirecionamentos, timeout, corpo),
-  cron (lotes, manutenção, concorrência com pausa/edição/exclusão), limpeza/retenção e
-  planos de consulta (`EXPLAIN QUERY PLAN`).
-- **Cliente:** 50 testes em 7 arquivos — cliente HTTP, landing, demo estática, tema, rota
-  protegida/painel/logout/sessão expirada, 404 e fluxos de monitores.
-- **Ponta a ponta:** 12 testes (6 cenários × desktop 1280 px e mobile 360 px) — landing,
-  demo sem chamadas à API, 404, redirecionamento de `/app` e das rotas de monitores sem
-  sessão e persistência do tema.
+  cron (lotes, manutenção, concorrência com pausa/edição/exclusão), regras de incidente,
+  outbox e entrega no Discord (retry/backoff/`Retry-After`), página pública (projeção,
+  404, slugs reservados, cache e rate limit), limpeza/retenção e planos de consulta
+  (`EXPLAIN QUERY PLAN`).
+- **Cliente:** 63 testes em 8 arquivos — cliente HTTP, landing, demo estática e detalhe de
+  exemplo, página pública, tema, rota protegida/painel/logout/sessão expirada, 404 e
+  fluxos de monitores (incluindo gráfico e seletor de período).
+- **Ponta a ponta:** 40 testes — 18 de smoke (9 cenários × desktop 1280 px e mobile
+  360 px) cobrindo landing, demo sem chamadas à API, detalhe de exemplo, página pública
+  real e de exemplo, 404, rotas protegidas e persistência de tema; e 22 de acessibilidade
+  (10 páginas/tema/viewport com axe + teclado do gráfico).
 
-O CI repete formatação, lint, tipos, testes do Worker e do cliente, build e Playwright a
-cada push e pull request.
+O CI repete formatação, lint, tipos, testes do Worker e do cliente, build, dry-run do
+deploy, migração local e Playwright a cada push e pull request.
 
 ## CI e deploy
 
@@ -309,13 +369,15 @@ manual com `pnpm deploy`. O passo a passo completo está no
 
 ## Roteiro
 
-- **Fase 1 — plano:** produto, telas, dados, rotas, limites, custos e riscos ([documento](docs/plano-fase-1.md)).
+- **Fase 1 — plano:** produto, telas, dados, rotas, limites, custos e riscos
+  ([documento](docs/plano-fase-1.md)).
 - **Fase 2 — base:** projeto, banco, login, CI e primeiro deploy (concluída).
-- **Fase 3 — funcionalidades (em andamento):** cadastro/gestão de monitores e verificação
-  agendada (SSRF, cron em lotes, retenção) concluídas; em seguida, incidentes e alertas no
-  Discord, gráfico/polling do painel e página pública `/status/:slug`.
-- **Fase 4 — fechamento:** revisão de segurança e acessibilidade (WCAG 2.2 AA), README
-  final com todos os limites e capturas atualizadas.
+- **Fase 3 — funcionalidades (concluída):** gestão de monitores, verificação agendada,
+  incidentes e alertas no Discord, gráfico e atualização automática do painel e páginas
+  públicas `/status/:slug`.
+- **Fase 4 — fechamento (em andamento):** testes de acessibilidade com axe e correções de
+  semântica concluídos, documentação e capturas atualizadas; falta cadastrar monitores
+  reais em produção para linkar a página pública real na landing e no README.
 
 ## Contribuição, segurança e licença
 
