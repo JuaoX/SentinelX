@@ -117,6 +117,7 @@ describe("cron de verificação", () => {
     const requested: string[] = [];
     const result = await runScheduled({
       db,
+      webhookSecret: testBindings.WEBHOOK_ENCRYPTION_KEY,
       scheduledTime: REGULAR_TIME,
       fetchImpl: async (input) => {
         const url = String(input);
@@ -131,6 +132,7 @@ describe("cron de verificação", () => {
       maintenance: false,
       due: 2,
       checked: 2,
+      alerts: { due: 0, sent: 0, retried: 0, failed: 0 },
       cleanup: null,
     });
     expect([...requested].sort()).toEqual(["https://down.example.com/", "https://up.example.com/"]);
@@ -245,6 +247,7 @@ describe("cron de verificação", () => {
       const scheduledTime = clock;
       return runScheduled({
         db,
+        webhookSecret: testBindings.WEBHOOK_ENCRYPTION_KEY,
         scheduledTime,
         fetchImpl: async () => {
           const outcome = outcomesLeft.shift();
@@ -319,6 +322,7 @@ describe("cron de verificação", () => {
 
     const result = await runScheduled({
       db,
+      webhookSecret: testBindings.WEBHOOK_ENCRYPTION_KEY,
       scheduledTime: REGULAR_TIME,
       fetchImpl: async (input) => {
         requested.push(String(input));
@@ -363,6 +367,7 @@ describe("cron de verificação", () => {
 
     const result = await runScheduled({
       db,
+      webhookSecret: testBindings.WEBHOOK_ENCRYPTION_KEY,
       scheduledTime: MAINTENANCE_TIME,
       fetchImpl: okFetch(),
       clock: () => MAINTENANCE_TIME + 1_000,
@@ -371,6 +376,7 @@ describe("cron de verificação", () => {
     expect(result.maintenance).toBe(true);
     expect(result.due).toBe(5);
     expect(result.checked).toBe(5);
+    expect(result.alerts).toEqual({ due: 0, sent: 0, retried: 0, failed: 0 });
     expect(result.cleanup).toEqual({
       checksDeleted: 1,
       summariesDeleted: 0,
@@ -428,6 +434,7 @@ describe("cron de verificação", () => {
 
     const result = await runScheduled({
       db,
+      webhookSecret: testBindings.WEBHOOK_ENCRYPTION_KEY,
       scheduledTime: REGULAR_TIME,
       fetchImpl: async () => {
         await mutateDuringFetch();

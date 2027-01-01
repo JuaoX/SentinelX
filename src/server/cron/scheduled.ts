@@ -6,6 +6,10 @@ import {
 
 import type { Database } from "../db/client";
 import type { FetchLike } from "../lib/fetch";
+import {
+  deliverPendingNotifications,
+  type DeliverNotificationsResult,
+} from "../services/alerts/delivery";
 import { defaultFetch, runMonitorCheck, type MonitorCheckResult } from "../services/check/executor";
 import {
   persistCheckResults,
@@ -16,6 +20,8 @@ import { cleanupExpiredData, type CleanupResult } from "../services/maintenance/
 
 export interface RunScheduledParams {
   db: Database;
+  /** Chave usada para descriptografar webhooks do Discord na entrega dos alertas. */
+  webhookSecret: string;
   /** Horário agendado da invocação do cron (ms UTC). */
   scheduledTime: number;
   fetchImpl?: FetchLike;
@@ -28,11 +34,17 @@ export interface ScheduledRunResult {
   maintenance: boolean;
   due: number;
   checked: number;
+  alerts: DeliverNotificationsResult;
   cleanup: CleanupResult | null;
 }
 
 export const SELECT_DUE_MONITORS_SQL = `
-  SELECT id, url, consecutive_failures, first_failure_at
+  SELECT id, url, consecutive_failures, first_failure_at,
+         (
+           SELECT id FROM incidents
+           WHERE incidents.monitor_id = monitors.id AND incidents.resolved_at IS NULL
+           LIMIT 1
+         ) AS open_incident_id
   FROM monitors
   WHERE is_paused = 0 AND next_check_at <= ?
   ORDER BY next_check_at ASC, id ASC
@@ -44,6 +56,7 @@ interface DueMonitorRow {
   url: string;
   consecutive_failures: number;
   first_failure_at: number | null;
+  open_incident_id: string | null;
 }
 
 /** A limpeza horária roda uma vez por hora, no minuto fixo configurado (UTC). */
@@ -57,6 +70,7 @@ function toDueMonitor(row: DueMonitorRow): DueMonitor {
     url: row.url,
     consecutiveFailures: row.consecutive_failures,
     firstFailureAt: row.first_failure_at,
+    openIncidentId: row.open_incident_id,
   };
 }
 
@@ -64,11 +78,13 @@ function toDueMonitor(row: DueMonitorRow): DueMonitor {
  * Execução do Cron Trigger (a cada minuto):
  * 1. busca até 6 monitores ativos vencidos (5 no minuto da limpeza);
  * 2. verifica todos em paralelo com orçamento de 10 s cada;
- * 3. grava verificações, estado dos monitores e resumos diários em um único batch;
- * 4. no minuto fixo de cada hora, remove dados expirados em lote limitado.
+ * 3. grava verificações, estado, resumos, incidentes e outbox em um único batch;
+ * 4. tenta entregar até 3 alertas pendentes ao Discord;
+ * 5. no minuto fixo de cada hora, remove dados expirados em lote limitado.
  */
 export async function runScheduled({
   db,
+  webhookSecret,
   scheduledTime,
   fetchImpl = defaultFetch,
   clock = () => Date.now(),
@@ -102,7 +118,14 @@ export async function runScheduled({
 
   await persistCheckResults(db, entries, scheduledTime);
 
-  // Se não há monitores vencidos e não é minuto de limpeza, termina sem mais escritas.
+  const alerts = await deliverPendingNotifications({
+    db,
+    webhookSecret,
+    now: clock(),
+    fetchImpl,
+  });
+
+  // Se não há monitores vencidos, alertas pendentes e não é minuto de limpeza, termina sem mais escritas.
   const cleanup = maintenance ? await cleanupExpiredData(db, scheduledTime) : null;
 
   return {
@@ -110,6 +133,7 @@ export async function runScheduled({
     maintenance,
     due: dueMonitors.length,
     checked: entries.length,
+    alerts,
     cleanup,
   };
 }

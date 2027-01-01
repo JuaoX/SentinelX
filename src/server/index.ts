@@ -13,6 +13,7 @@ export default {
     ctx.waitUntil(
       runScheduled({
         db: createDb(env.DB),
+        webhookSecret: env.WEBHOOK_ENCRYPTION_KEY ?? "",
         scheduledTime: controller.scheduledTime,
       }).catch((error: unknown) => {
         // Apenas o nome do erro vai para o log; nunca URLs, corpos ou segredos.

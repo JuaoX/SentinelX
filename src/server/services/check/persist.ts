@@ -1,6 +1,7 @@
 import { CHECK_INTERVAL_MS } from "@/shared/constants";
 
 import type { Database } from "../../db/client";
+import { evaluateIncidentRule } from "../incidents/rules";
 import { utcDayKey } from "../monitors/availability";
 import type { MonitorCheckResult } from "./executor";
 
@@ -10,6 +11,8 @@ export interface DueMonitor {
   url: string;
   consecutiveFailures: number;
   firstFailureAt: number | null;
+  /** Id do incidente aberto no momento da leitura, ou `null`. */
+  openIncidentId: string | null;
 }
 
 // A URL também precisa bater: se o dono editar o endereço durante o `fetch`,
@@ -52,6 +55,53 @@ const UPSERT_SUMMARY_SQL = `
     updated_at = excluded.updated_at
 `;
 
+// O incidente só nasce se o monitor continuar ativo na mesma URL e ainda não
+// houver outro incidente aberto (o índice único parcial é a última barreira).
+const INSERT_INCIDENT_SQL = `
+  INSERT INTO incidents
+    (id, monitor_id, started_at, opened_at, resolved_at, cause_code, cause_http_status,
+     created_at, updated_at)
+  SELECT ?, ?, ?, ?, NULL, ?, ?, ?, ?
+  WHERE ${ACTIVE_MONITOR_EXISTS}
+    AND NOT EXISTS (
+      SELECT 1 FROM incidents WHERE monitor_id = ? AND resolved_at IS NULL
+    )
+`;
+
+// A outbox nasce no mesmo batch do incidente. O incidente referenciado precisa
+// existir (seu INSERT condicional pode não ter inserido por concorrência) e o
+// monitor precisa seguir ativo na mesma URL.
+const INSERT_OPENED_NOTIFICATION_SQL = `
+  INSERT INTO notifications
+    (id, incident_id, kind, status, attempts, next_attempt_at, sent_at, last_error_code,
+     created_at, updated_at)
+  SELECT ?, ?, 'opened', 'pending', 0, ?, NULL, NULL, ?, ?
+  WHERE EXISTS (
+      SELECT 1 FROM incidents WHERE id = ? AND monitor_id = ? AND resolved_at IS NULL
+    )
+    AND ${ACTIVE_MONITOR_EXISTS}
+  ON CONFLICT(incident_id, kind) DO NOTHING
+`;
+
+const RESOLVE_INCIDENT_SQL = `
+  UPDATE incidents
+  SET resolved_at = ?, updated_at = ?
+  WHERE id = ? AND monitor_id = ? AND resolved_at IS NULL
+    AND EXISTS (SELECT 1 FROM monitors WHERE id = ? AND url = ? AND is_paused = 0)
+`;
+
+const INSERT_RESOLVED_NOTIFICATION_SQL = `
+  INSERT INTO notifications
+    (id, incident_id, kind, status, attempts, next_attempt_at, sent_at, last_error_code,
+     created_at, updated_at)
+  SELECT ?, ?, 'resolved', 'pending', 0, ?, NULL, NULL, ?, ?
+  WHERE EXISTS (
+      SELECT 1 FROM incidents WHERE id = ? AND monitor_id = ? AND resolved_at IS NOT NULL
+    )
+    AND ${ACTIVE_MONITOR_EXISTS}
+  ON CONFLICT(incident_id, kind) DO NOTHING
+`;
+
 export interface PersistCheckEntry {
   monitor: DueMonitor;
   result: MonitorCheckResult;
@@ -62,8 +112,9 @@ export interface PersistCheckEntry {
  *
  * Todas as escritas são condicionadas a `is_paused = 0` e à mesma URL lida antes
  * do `fetch` (via `EXISTS` ou `WHERE`), então um monitor pausado, excluído ou
- * editado durante a verificação não recebe verificação, atualização de estado
- * nem contagem no resumo diário.
+ * editado durante a verificação não recebe verificação, atualização de estado,
+ * resumo diário, incidente nem alerta. Um incidente aberto continua até a
+ * primeira verificação bem-sucedida depois de retomar.
  */
 export function buildCheckStatements(
   db: Database,
@@ -72,14 +123,25 @@ export function buildCheckStatements(
 ): D1PreparedStatement[] {
   const { monitor, result } = entry;
   const isUp = result.status === "up";
-  const nextFailures = isUp ? 0 : monitor.consecutiveFailures + 1;
-  const nextFirstFailureAt = isUp ? null : (monitor.firstFailureAt ?? result.checkedAt);
+  const rule = evaluateIncidentRule(
+    {
+      consecutiveFailures: monitor.consecutiveFailures,
+      firstFailureAt: monitor.firstFailureAt,
+      openIncidentId: monitor.openIncidentId,
+    },
+    {
+      status: result.status,
+      httpStatus: result.httpStatus,
+      errorCode: result.errorCode,
+      checkedAt: result.checkedAt,
+    },
+  );
   const nextCheckAt = scheduledTime + CHECK_INTERVAL_MS;
   const day = utcDayKey(result.checkedAt);
   const responseTimeMs = result.responseTimeMs;
   const measuredSample = responseTimeMs !== null ? 1 : 0;
 
-  return [
+  const statements: D1PreparedStatement[] = [
     db.$client
       .prepare(INSERT_CHECK_SQL)
       .bind(
@@ -101,8 +163,8 @@ export function buildCheckStatements(
         result.errorCode,
         result.checkedAt,
         nextCheckAt,
-        nextFailures,
-        nextFirstFailureAt,
+        rule.consecutiveFailures,
+        rule.firstFailureAt,
         result.checkedAt,
         monitor.id,
         monitor.url,
@@ -120,6 +182,68 @@ export function buildCheckStatements(
         monitor.url,
       ),
   ];
+
+  if (rule.transition.type === "open") {
+    const incidentId = crypto.randomUUID();
+    const notificationId = crypto.randomUUID();
+    const transition = rule.transition;
+
+    statements.push(
+      db.$client
+        .prepare(INSERT_INCIDENT_SQL)
+        .bind(
+          incidentId,
+          monitor.id,
+          transition.startedAt,
+          transition.openedAt,
+          transition.causeCode,
+          transition.causeHttpStatus,
+          transition.openedAt,
+          transition.openedAt,
+          monitor.id,
+          monitor.url,
+          monitor.id,
+        ),
+      db.$client
+        .prepare(INSERT_OPENED_NOTIFICATION_SQL)
+        .bind(
+          notificationId,
+          incidentId,
+          transition.openedAt,
+          transition.openedAt,
+          transition.openedAt,
+          incidentId,
+          monitor.id,
+          monitor.id,
+          monitor.url,
+        ),
+    );
+  } else if (rule.transition.type === "resolve" && monitor.openIncidentId !== null) {
+    const incidentId = monitor.openIncidentId;
+    const notificationId = crypto.randomUUID();
+    const resolvedAt = rule.transition.resolvedAt;
+
+    statements.push(
+      db.$client
+        .prepare(RESOLVE_INCIDENT_SQL)
+        .bind(resolvedAt, resolvedAt, incidentId, monitor.id, monitor.id, monitor.url),
+      db.$client
+        .prepare(INSERT_RESOLVED_NOTIFICATION_SQL)
+        .bind(
+          notificationId,
+          incidentId,
+          resolvedAt,
+          resolvedAt,
+          resolvedAt,
+          incidentId,
+          monitor.id,
+          monitor.id,
+          monitor.url,
+        ),
+    );
+  }
+
+  return statements;
 }
 
 /** Persiste todas as verificações do lote em uma única transação D1. */

@@ -11,6 +11,13 @@ export const MONITOR_BATCH_SIZE = 6;
 export const MAINTENANCE_MONITOR_BATCH_SIZE = 5;
 export const MAINTENANCE_MINUTE = 0;
 
+/** Alertas no Discord (outbox processada pelo mesmo cron). */
+export const ALERT_BATCH_SIZE = 3;
+export const ALERT_MAX_ATTEMPTS = 5;
+/** Espera após a 1ª, 2ª, 3ª e 4ª falha; a 5ª marca a notificação como falha definitiva. */
+export const ALERT_RETRY_BACKOFF_MS = [60_000, 5 * 60_000, 15 * 60_000, 60 * 60_000] as const;
+export const ALERT_TIMEOUT_MS = 10_000;
+
 /** Sessão e OAuth. */
 export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const SESSION_TTL_SECONDS = SESSION_TTL_MS / 1000;
