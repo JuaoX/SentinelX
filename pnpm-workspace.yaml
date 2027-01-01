@@ -1,6 +1,9 @@
 allowBuilds:
   esbuild: true
   workerd: true
+overrides:
+  '@esbuild-kit/core-utils>esbuild': 0.25.12
+  ws: 8.23.4
 minimumReleaseAgeExclude:
   - '@fontsource-variable/inter@6.0.2'
   - '@hookform/resolvers@7.1.1'
