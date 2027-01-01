@@ -9,6 +9,12 @@ updates:
       npm-dependencies:
         patterns:
           - "*"
+    # Atualizações maiores do TypeScript exigem migrar ESLint/typescript-eslint e os
+    # projetos `tsc -b`; continuam sendo avaliadas manualmente.
+    ignore:
+      - dependency-name: "typescript"
+        update-types:
+          - "version-update:semver-major"
   - package-ecosystem: github-actions
     directory: /
     schedule:
